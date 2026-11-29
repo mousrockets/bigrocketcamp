@@ -171,3 +171,10 @@ Une seule façon de faire chaque chose. Si tu ne trouves pas laquelle, cherche u
 - Une donnée propre à une équipe dans le code : nom, logo et membres sont des réglages de l'app.
 - Contourner une protection : anti-bot, CAPTCHA, limite de requêtes.
 - Pousser sur `main`, réécrire l'historique, désactiver un test pour faire passer la CI.
+
+## Préférences de développement
+
+- Pour les opérations Git distantes, utilise SSH et vérifie aussi les URL des sous-modules.
+- Préserve les données locales, les configurations personnelles et les changements en cours. Ne pousse jamais de force.
+- Ne déploie en production qu’avec l’accord explicite de la personne. Comme la fusion déclenche le déploiement, obtiens cet accord avant d’engager la fusion automatique.
+- Vérifie les outils et leurs versions, les dépendances, le lint, les types, les tests et le build avant d’annoncer que l’environnement est prêt. Explique les limites constatées en français simple.
