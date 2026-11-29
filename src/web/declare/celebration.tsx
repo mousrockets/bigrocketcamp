@@ -296,7 +296,6 @@ function PrizeBadge({ prize }: { prize: Prize }) {
       onClick={() => replay(prize.sound)}
     >
       <span className="relative">
-        {prize.unlocked && <i aria-hidden="true" className="badge-rays motion-reduce:hidden" />}
         <SoundMedal
           sound={prize.sound}
           take={scene?.take ?? 0}

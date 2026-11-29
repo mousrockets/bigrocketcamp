@@ -1,6 +1,6 @@
 import type { SoundId } from '../../lib/sounds';
 
-// The sound badges' files, in public/sounds: free sounds from Wikimedia Commons, credited in public/sounds/CREDITS.md.
+// The sound badges' files, in public/sounds: Rocket Baguette commentary clips, credited in public/sounds/CREDITS.md.
 
 /** A badge plays a short shout, never a whole recording. */
 const maxMs = 6000;
