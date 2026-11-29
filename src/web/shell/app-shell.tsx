@@ -1,6 +1,7 @@
 import { Link, Outlet, useMatchRoute, useSearch } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { type ComponentType, type CSSProperties, useEffect, useRef } from 'react';
+import { SeasonalCarol } from '../advent/seasonal-carol';
 import { BoardProvider } from '../board';
 import { MonthlyRecap } from '../challenges/recap-story';
 import { SheetLink, useCloseSheet } from '../components/sheet-link';
@@ -59,6 +60,7 @@ export function AppShell() {
       <SidebarProvider className="flex-wrap bg-black text-t1" style={{ '--sidebar-width': 'auto' } as CSSProperties}>
         <AppSidebar />
         <div className="relative min-w-0 flex-[999_1_560px]">
+          <SeasonalCarol />
           <Outlet />
         </div>
         <TabBar />
