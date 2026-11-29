@@ -6,6 +6,7 @@ import { formatNumber } from '../../lib/format';
 import { type SoundId, soundFamilies, soundOf, sounds } from '../../lib/sounds';
 import { soundCollectionsQuery } from '../queries';
 import { rankRgb } from '../team/stats';
+import { BadgeMotion } from './badge-motion';
 import { playSound } from './sound-player';
 import { Button } from './ui/button';
 
@@ -17,22 +18,26 @@ export const badgeUrl = (id: SoundId) => `/badges/${id}.png`;
 /** A won badge plays its sound at a tap, and pulses while it plays. */
 export function usePlayingSound() {
   const [playing, setPlaying] = useState<SoundId | null>(null);
+  const [scene, setScene] = useState<{ sound: SoundId; take: number }>();
   const play = (id: SoundId) => {
+    setScene((last) => ({ sound: id, take: (last?.take ?? 0) + 1 }));
     setPlaying(id);
     playSound(id, () => setPlaying((current) => (current === id ? null : current)));
   };
-  return [playing, play] as const;
+  return [playing, play, scene] as const;
 }
 
 export function SoundMedal({
   sound,
   locked = false,
   playing = false,
+  take,
   className,
 }: {
   sound: SoundId;
   locked?: boolean;
   playing?: boolean;
+  take?: number | undefined;
   className?: string;
 }) {
   const { tier } = soundFamilies[soundOf(sound).family];
@@ -46,6 +51,7 @@ export function SoundMedal({
     >
       {/* A locked badge shows its silhouette only, under a lock. */}
       <img src={badgeUrl(sound)} alt="" width={112} height={112} loading="lazy" decoding="async" />
+      {!locked && take !== undefined && <BadgeMotion key={take} sound={sound} url={badgeUrl(sound)} />}
       {locked && <Lock className="absolute inset-0 m-auto size-4 text-t2 drop-shadow-[0_1px_2px_rgba(0,0,0,.8)]" />}
     </span>
   );
@@ -54,7 +60,7 @@ export function SoundMedal({
 /** A player's badges, family by family; a tap on a won badge plays its sound. A complete family shines. */
 export function SoundCollection({ player }: { player: string }) {
   const { data, isError } = useQuery(soundCollectionsQuery);
-  const [playing, play] = usePlayingSound();
+  const [playing, play, scene] = usePlayingSound();
   const won = new Map(
     (data?.find((collection) => collection.player === player)?.badges ?? []).flatMap(({ sound, count }) =>
       sound ? [[sound, count] as const] : [],
@@ -107,7 +113,11 @@ export function SoundCollection({ player }: { player: string }) {
                           onClick={() => play(id)}
                         >
                           <span className="relative">
-                            <SoundMedal sound={id} playing={playing === id} />
+                            <SoundMedal
+                              sound={id}
+                              playing={playing === id}
+                              take={scene?.sound === id ? scene.take : undefined}
+                            />
                             {count > 1 && (
                               <span className="num absolute -top-1 -right-1.5 rounded-full bg-black/80 px-1.5 py-px text-[10px] text-t1 shadow-[inset_0_0_0_.5px_rgba(255,255,255,.15)]">
                                 ×{formatNumber(count)}
