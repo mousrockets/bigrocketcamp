@@ -826,6 +826,47 @@
     height: 100%;
     filter: drop-shadow(0 4px 10px rgba(var(--medal), 0.35));
   }
+  .badge-motion {
+    position: absolute;
+    inset: 0;
+    clip-path: circle(43% at center);
+    pointer-events: none;
+    opacity: 0;
+    animation: badge-scene 2.8s ease both;
+  }
+  .badge-motion::before, .badge-motion i {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--art) center / cover;
+  }
+  .badge-motion::before {
+    filter: blur(8px) brightness(.62);
+    transform: scale(1.2);
+  }
+  .badge-motion i {
+    animation: badge-subject 2.8s cubic-bezier(.3,.02,.2,1) both;
+  }
+  .badge-motion path {
+    color: rgb(var(--medal));
+    stroke-dasharray: 1;
+    animation: badge-trace 2.8s ease both;
+  }
+  @keyframes badge-trace {
+    0%, 22% { stroke-dashoffset: 1; opacity: 0; }
+    42% { opacity: 1; }
+    70% { stroke-dashoffset: 0; opacity: 1; }
+    92%, 100% { stroke-dashoffset: -1; opacity: 0; }
+  }
+  @keyframes badge-subject {
+    0%, 15% { transform: translate(var(--travel-x), var(--travel-y)) rotate(var(--turn)) scale(.78); }
+    67% { transform: scale(1.12); }
+    90%, 100% { transform: none; }
+  }
+  @keyframes badge-scene {
+    0%, 100% { opacity: 0; }
+    19%, 78% { opacity: 1; }
+  }
   .badge-medal[data-locked] img {
     filter: grayscale(1) brightness(0.45);
     opacity: 0.35;

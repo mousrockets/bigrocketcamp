@@ -286,7 +286,7 @@ export function Celebration({
 /** The badge won, spun in once the ring has landed; it plays its sound again at a tap. */
 function PrizeBadge({ prize }: { prize: Prize }) {
   const { name, family } = soundOf(prize.sound);
-  const [replaying, replay] = usePlayingSound();
+  const [replaying, replay, scene] = usePlayingSound();
   return (
     <Button
       variant="medal"
@@ -299,6 +299,7 @@ function PrizeBadge({ prize }: { prize: Prize }) {
         {prize.unlocked && <i aria-hidden="true" className="badge-rays motion-reduce:hidden" />}
         <SoundMedal
           sound={prize.sound}
+          take={scene?.take ?? 0}
           playing={prize.playing || replaying === prize.sound}
           className="badge-reveal size-[104px] lg:size-[120px]"
         />
