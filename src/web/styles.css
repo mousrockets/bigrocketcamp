@@ -1109,3 +1109,37 @@ html:has([data-gate]) body {
     transition-duration: 0.01s !important;
   }
 }
+.winter-decoration {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--color-t1);
+}
+.winter-decoration i {
+  position: absolute;
+  top: -18px;
+  width: var(--size);
+  height: var(--size);
+  opacity: .46;
+  animation: winter-fall var(--duration) linear var(--delay) infinite;
+}
+.winter-decoration[data-kind="confetti"] i {
+  width: calc(var(--size) * .45);
+  border-radius: 2px;
+  background: var(--color-cost);
+}
+.winter-decoration[data-kind="confetti"] i:nth-child(3n) { background: var(--color-link); }
+.winter-decoration[data-kind="confetti"] i:nth-child(3n + 1) { background: var(--color-win); }
+@keyframes winter-fall {
+  from { transform: translate3d(0,0,0) rotate(0); }
+  to { transform: translate3d(var(--drift),calc(100dvh + 36px),0) rotate(200deg); }
+}
+@media (max-width: 640px) {
+  .winter-decoration i:nth-child(even) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-decoration i { top: var(--rest); animation: none; }
+}

@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
+import { WinterDecorations } from './components/winter-decorations';
 import { registerServiceWorker } from './offline';
 import { persistOptions } from './persistence';
 import { createQueryClient } from './query-client';
@@ -22,6 +23,7 @@ createRoot(root).render(
       <TooltipProvider>
         <RouterProvider router={router} />
         <Toaster />
+        <WinterDecorations />
       </TooltipProvider>
     </PersistQueryClientProvider>
   </StrictMode>,
