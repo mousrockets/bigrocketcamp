@@ -15,7 +15,13 @@ Cloudflare déploie ensuite chaque commit de `main` lui-même : aucun jeton Clou
 Dans le Worker, Settings :
 
 - **Variables and Secrets** (lues par l'API) : `MAIL_FROM` (expéditeur des codes, par exemple `Les Trois Mousrockets <connexion@mousrockets.com>`), et en secrets `RESEND_API_KEY` ; `RANK_SOURCE_KEY` (au moins 32 caractères) si une source de rangs alimente le MMR 2v2 (`GET /api/ranks/targets`, `POST /api/ranks`, en-tête `X-Rank-Source-Key`). Le jeu ne donne pas le MMR au collecteur : seule la source de rangs le lit. Pour relire les rangs juste après une partie, elle peut demander souvent `GET /api/ranks/activity` (`{"lastRankedMatchAt": "…" | null, "lastReadAt": "…" | null, "sessionUntil": "…" | null, "sessionPlayers": ["…"]}` : heure de réception du dernier match classé 2v2, ou du dernier compte solo qu'un membre a renseigné, heure du dernier relevé reçu, et, pendant une session de jeu, jusqu'à quand et pour quels joueurs relire toutes les 2 minutes, quelques lignes lues) ; `GET /api/ranks/targets` donne `lastRankedMatchAt`, signe que l'app le connaît. Un membre lance sa session dans Matchs quand il joue, surtout sans collecteur (sur console) : la source relit alors tous ses comptes, duo et solo (les cibles dont `player` est dans `sessionPlayers`), et ceux de personne d'autre. La session s'arrête quand il la termine, 30 minutes après le dernier mouvement de l'un de ses MMR, ou au bout de 4 heures (`src/lib/play-session.ts`).
-- **Rappel quotidien** : `node scripts/vapid-keys.ts` génère, une fois par instance, les clés des notifications. `VAPID_PUBLIC_KEY` en variable, `VAPID_PRIVATE_KEY` en secret, et `VAPID_SUBJECT` en variable (`mailto:…` ou l'adresse `https://…` de l'instance, pour que les services de notification puissent la joindre). Sans les trois, le rappel est coupé et Réglages le dit. Changer les clés coupe le rappel de chaque membre : chacun le réactive dans Réglages.
+- **Rappel quotidien** : `node scripts/vapid-keys.ts` génère, une fois par instance, les clés des notifications : `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY`. Il faut aussi `VAPID_SUBJECT` (`mailto:…` ou l'adresse `https://…` de l'instance, pour que les services de notification puissent la joindre). La clé privée va en secret ; les deux autres en variables ou en secrets, l'API les lit de la même façon. Sans les trois, le rappel est coupé et Réglages le dit. Le plus sûr est de les poser en secrets d'une seule commande, depuis `main` à jour, après `npx wrangler login` : la clé privée va droit chez Cloudflare, sans s'afficher ni s'écrire nulle part.
+
+  ```bash
+  { node scripts/vapid-keys.ts; echo "VAPID_SUBJECT=https://mousrockets.com"; } | npx wrangler secret bulk --config wrangler.jsonc
+  ```
+
+  Une seule fois par instance : changer les clés coupe le rappel de chaque membre, et chacun doit le réactiver dans Réglages. Avant de lancer la commande, vérifier que le Worker n'a pas déjà ces clés (Settings → Variables and Secrets).
 - **Build → Deploy command** : `npm run deploy`. Il note un point de restauration de la base, applique ses migrations, puis déploie.
 - `wrangler.jsonc` : l'identifiant de la base D1 de production (`database_id`).
 
@@ -45,7 +51,8 @@ Tout ce qui a été réglé à la main pour l'instance mousrockets.com, chez Clo
 - **Settings → Variables and Secrets** :
   - variable `MAIL_FROM` : l'expéditeur des codes de connexion, sur le domaine vérifié dans Resend ;
   - secret `RESEND_API_KEY` : la clé d'envoi de Resend ;
-  - secret `RANK_SOURCE_KEY` : la clé partagée avec la source de rangs.
+  - secret `RANK_SOURCE_KEY` : la clé partagée avec la source de rangs ;
+  - secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` et `VAPID_SUBJECT` (`https://mousrockets.com`) : les clés du rappel quotidien, posées le 30 novembre 2026 par la commande de « Réglages de l'instance ». Ne jamais les régénérer.
 - `keep_vars: true` dans `wrangler.jsonc` : un déploiement n'efface plus ces variables. Sans lui, `MAIL_FROM` avait disparu au premier déploiement (#27).
 - Réglé par `wrangler.jsonc`, sans rien à faire dans le tableau de bord :
   - la tâche planifiée `5 * * * *`, qui envoie les rappels quotidiens dont l'heure est venue, et clôt les mois terminés un jour après leur fin (le 2 à 0 h 05) : la source de rangs peut encore envoyer pendant 24 h un relevé daté du dernier jour ;
