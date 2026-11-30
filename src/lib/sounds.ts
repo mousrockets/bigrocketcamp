@@ -1,6 +1,6 @@
 // The sound badges: clearing one's debt draws one of these sounds at random, and the first draw of each unlocks
 // its badge. Eight families of five, each in the colours of a rank family, from Bronze to Supersonic Legend. Each
-// badge is named after the game's world (a quick chat, a mechanic, a meme); its sound is a free one that fits (`id`).
+// badge is named after the game's world (a quick chat, a mechanic, a meme); its sound file uses the stable identifier (`id`).
 
 export const soundFamilies = [
   { name: 'Le garage', tier: 1 },
