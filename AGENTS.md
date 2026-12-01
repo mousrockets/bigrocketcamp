@@ -14,7 +14,8 @@ Règles pour tout agent IA qui travaille sur ce dépôt. Elles valent aussi pour
 - Lis `README.md` et `docs/`, puis le code concerné, avant d'agir.
 - Si l'environnement n'est pas prêt, guide la personne pas à pas :
   - dans le cloud (Codex…) : un environnement pour ce dépôt, avec la version de Node de `.node-version` et la commande d'installation `npm ci` ;
-  - en local : cloner le dépôt, installer Node (`.node-version`), puis les commandes ci-dessous.
+  - en local : cloner le dépôt en SSH (`git clone git@github.com:mousrockets/bigrocketcamp.git`), installer Node (`.node-version`), puis les commandes ci-dessous.
+- Git parle à GitHub en SSH, c'est le standard du dépôt : clone, fetch, pull et push. Vérifie `git remote -v` avant la première opération distante ; une adresse `https://` se corrige avec `git remote set-url origin git@github.com:mousrockets/bigrocketcamp.git`. Si la personne n'a pas de clé SSH sur GitHub, guide-la pour en créer une et l'ajouter à son compte. Seul un environnement cloud dont l'outil gère lui-même l'accès à GitHub fait exception.
 - L'environnement est prêt quand `npm run check` et `npm run build` passent. Sinon, dis simplement ce qui manque et comment le régler.
 - S'il lui manque un accès (organisation GitHub, dépôt, connecteur de ton outil), dis-lui exactement quoi demander à un mainteneur.
 
