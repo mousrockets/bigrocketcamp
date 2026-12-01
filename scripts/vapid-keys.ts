@@ -1,7 +1,8 @@
 // Generates the daily reminder's VAPID keys, once per instance (docs/deploiement.md):
 //   node scripts/vapid-keys.ts
-// The public key goes in the variable VAPID_PUBLIC_KEY, the private one in the secret VAPID_PRIVATE_KEY. Changing
-// them later turns every member's reminder off: each turns it on again from Réglages.
+// The private key goes in the secret VAPID_PRIVATE_KEY; the public one, VAPID_PUBLIC_KEY, in a variable or a secret.
+// Its output is a .env file, which `wrangler secret bulk` reads from a pipe without showing the private key.
+// Changing them later turns every member's reminder off: each turns it on again from Réglages.
 
 import { webcrypto } from 'node:crypto';
 
