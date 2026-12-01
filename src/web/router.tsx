@@ -39,6 +39,7 @@ const shellRoute = createRoute({
     declarer: sheetParameter,
     ranks: sheetParameter,
     regles: sheetParameter,
+    avent: sheetParameter,
     recap: monthParameter,
   }),
 });

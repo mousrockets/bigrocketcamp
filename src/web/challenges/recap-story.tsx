@@ -52,7 +52,7 @@ export function MonthlyRecap() {
   const current = parisMonth(useNow(60_000));
   const asked = typeof search.recap === 'string' && monthPattern.test(search.recap) ? search.recap : null;
   const month = asked && asked < current ? asked : null;
-  const sheetOpen = Boolean(search.recap || search.declarer || search.ranks || search.regles);
+  const sheetOpen = Boolean(search.recap || search.declarer || search.ranks || search.regles || search.avent);
 
   // A new month: last month's recap opens once, if anything happened in it.
   useEffect(() => {
