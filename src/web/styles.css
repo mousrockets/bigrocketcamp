@@ -1143,3 +1143,31 @@ html:has([data-gate]) body {
 @media (prefers-reduced-motion: reduce) {
   .winter-decoration i { top: var(--rest); animation: none; }
 }
+
+.advent-festive {
+  background-image:
+    radial-gradient(circle, var(--color-t1) 1px, transparent 1.5px),
+    linear-gradient(120deg, color-mix(in srgb, var(--color-win) 26%, var(--color-gate)), var(--color-gate) 53%, color-mix(in srgb, var(--color-cost) 27%, var(--color-gate)));
+  background-size: 19px 23px, 100% 100%;
+  background-blend-mode: soft-light, normal;
+}
+
+.advent-scratch {
+  cursor: crosshair;
+}
+
+.advent-scratch > [data-scratched="false"] {
+  background: color-mix(in srgb, var(--color-t2) 28%, var(--color-gate));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .advent-reveal {
+    animation: advent-reveal 1.25s ease both;
+  }
+}
+
+@keyframes advent-reveal {
+  0% { opacity: 0.62; scale: 0.94; }
+  24%, 72% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: 0.9; transform: translateY(1.25rem); }
+}
