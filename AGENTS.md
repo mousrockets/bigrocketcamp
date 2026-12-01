@@ -15,6 +15,7 @@ Règles pour tout agent IA qui travaille sur ce dépôt. Elles valent aussi pour
 - Si l'environnement n'est pas prêt, guide la personne pas à pas :
   - dans le cloud (Codex…) : un environnement pour ce dépôt, avec la version de Node de `.node-version` et la commande d'installation `npm ci` ;
   - en local : cloner le dépôt, installer Node (`.node-version`), puis les commandes ci-dessous.
+- L'environnement est prêt quand `npm run check` et `npm run build` passent. Sinon, dis simplement ce qui manque et comment le régler.
 - S'il lui manque un accès (organisation GitHub, dépôt, connecteur de ton outil), dis-lui exactement quoi demander à un mainteneur.
 
 ## Langues
@@ -162,7 +163,7 @@ Une seule façon de faire chaque chose. Si tu ne trouves pas laquelle, cherche u
 
 ## Validation d'un mainteneur
 
-- `.github/`, `wrangler.jsonc` et ce fichier l'exigent (`.github/CODEOWNERS`).
+- `.github/`, `wrangler.jsonc` et ce fichier l'exigent (`.github/CODEOWNERS`). Une PR qui en touche un attend son approbation, même avec la CI verte : dis-le à la personne, avec le lien de la PR à envoyer au mainteneur.
 - Tout le reste fusionne sans attendre, écrans compris : un écran changé ou nouveau se construit avec les composants, variantes et variables existants, dans le style des écrans voisins.
 
 ## Jamais
