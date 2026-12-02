@@ -56,11 +56,11 @@ export function AppShell() {
       <DeclareFlow open={declarer} onClose={() => close('declarer')} />
       <RanksSheet open={ranks} onClose={() => close('ranks')} />
       <RulesSheet open={regles} onClose={() => close('regles')} />
+      <AdventCalendar open={avent} onClose={() => close('avent')} />
       <MonthlyRecap />
       <SidebarProvider className="flex-wrap bg-black text-t1" style={{ '--sidebar-width': 'auto' } as CSSProperties}>
         <AppSidebar />
         <div className="relative min-w-0 flex-[999_1_560px]">
-          <AdventCalendar open={avent} onClose={() => close('avent')} />
           <Outlet />
         </div>
         <TabBar />

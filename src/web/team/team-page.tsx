@@ -1,5 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { parisDay } from '../../lib/days';
+import { AdventCard } from '../advent/advent-card';
 import { type Board, playerStats, useBoardState } from '../board';
 import { platformLabels, useClub } from '../club';
 import { BoardPending } from '../components/board-pending';
@@ -93,6 +94,7 @@ export function TeamPage() {
 
         {!board && <TeamPending error={error} />}
         {mine && <DebtHero debt={mine.debt} streak={mine.streak} />}
+        <AdventCard />
         {players.length > 0 && <TeamCarousel players={players} />}
         <PlayerSheet
           name={shown}
