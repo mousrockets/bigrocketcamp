@@ -454,6 +454,29 @@ test('a deleted account takes its reminders with it', async () => {
 describe('the Advent calendar', () => {
   const at9 = Date.parse('2026-12-02T08:00:00Z');
 
+  test('uses the public release only for unlocked posters without an imported image', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const release = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(poster(1)));
+    try {
+      vi.setSystemTime(at9);
+      expect((await call('/advent/posters/1', null)).status).toBe(401);
+      expect((await call('/advent/posters/3', alice)).status).toBe(404);
+      expect(release).not.toHaveBeenCalled();
+
+      const response = await call('/advent/posters/1', bob);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Content-Type')).toBe('image/png');
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(poster(1));
+      expect(release).toHaveBeenCalledWith(
+        'https://github.com/mousrockets/bigrocketcamp/releases/download/advent-posters-2026/jour_01.png',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+    } finally {
+      release.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   test('keeps progress separate by member and never downgrades or opens a future card', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

@@ -14,6 +14,9 @@ import { noStore } from '../respond';
 
 import { jsonBody } from '../validate';
 
+const posterHeaders = { ...noStore, 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff' };
+const releasePosters = 'https://github.com/mousrockets/bigrocketcamp/releases/download/advent-posters-2026';
+
 export const adventRoutes = new Hono<AppEnv>()
   .get('/progress', async (c) =>
     c.json((await readAdventProgress(c.env.DB, c.var.member.id)) satisfies AdventProgress, 200, noStore),
@@ -62,8 +65,11 @@ export const adventRoutes = new Hono<AppEnv>()
       (adventSeason(now).archived && (await readAdventProgress(c.env.DB, c.var.member.id)).opened.includes(door));
     if (!available) return c.body(null, 404, noStore);
     const image = await readAdventPoster(c.env.DB, door);
-    if (!image) return c.body(null, 404, noStore);
-    return new Response(image, {
-      headers: { ...noStore, 'Content-Type': image.type, 'X-Content-Type-Options': 'nosniff' },
-    });
+    if (image) return new Response(image, { headers: posterHeaders });
+
+    // Keep the calendar's date and membership checks in front of the public release assets.
+    const file = `jour_${String(door).padStart(2, '0')}.png`;
+    const source = await fetch(`${releasePosters}/${file}`, { signal: AbortSignal.timeout(8_000) }).catch(() => null);
+    if (!source?.ok || !source.body) return c.body(null, source?.status === 404 ? 404 : 503, noStore);
+    return new Response(source.body, { headers: posterHeaders });
   });

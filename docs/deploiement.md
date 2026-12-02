@@ -184,7 +184,7 @@ On utilise toujours les versions les plus récentes possibles, chacune testée p
 
 ## Calendrier de l’Avent 2026
 
-Les affiches du club sont stockées dans D1. Le dépôt GitHub est public et ne contient pas les fichiers des affiches. L’API vérifie la connexion et la date de la case avant de retourner son image.
+Les 24 affiches originales sont publiques dans la [publication GitHub du calendrier](https://github.com/mousrockets/bigrocketcamp/releases/tag/advent-posters-2026). L’API de l’app vérifie la connexion et la date avant de servir l’affiche. Elle utilise l’image de la base D1 quand un administrateur en a importé une pour la case, sinon elle sert le fichier de la publication.
 
 Dans Réglages → Importer les affiches de Noël, un administrateur du club sélectionne les 24 PNG décompressés hors du dépôt. Un nouvel import remplace l’image de la même case. Les archives conservent les affiches révélées par le compte avant la fin de la campagne. Les membres qui ont gratté des cases dans l’ancienne version les synchronisent en ouvrant l’app pendant la campagne.
 
