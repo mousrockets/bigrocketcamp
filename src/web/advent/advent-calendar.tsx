@@ -1,10 +1,9 @@
-import { Gift, Lock, Snowflake } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { adventCampaignYear, adventSeason } from '../../lib/advent-calendar';
 import { formatNumber } from '../../lib/format';
 import { useClub } from '../club';
-import { SheetLink } from '../components/sheet-link';
-import { Button, buttonVariants } from '../components/ui/button';
+import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog';
 import { useNow } from '../hooks/use-now';
 import { CarolPlayer } from './carol-player';
@@ -13,7 +12,7 @@ import { ScratchCard } from './scratch-card';
 
 const doors = Array.from({ length: 24 }, (_, index) => index + 1);
 
-function readOpened(key: string) {
+export function readOpened(key: string) {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
     return Array.isArray(stored) ? doors.filter((door) => stored.includes(door)) : [];
@@ -22,26 +21,24 @@ function readOpened(key: string) {
   }
 }
 
-export function AdventCalendar({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The season of the calendar at this second, and where this member's found cards are kept on this device. */
+export function useAdventSeason() {
   const { me } = useClub();
-  const season = adventSeason(useNow(1_000));
-  const storageKey = `rl-advent-${adventCampaignYear}-${me.id}`;
+  return {
+    season: adventSeason(useNow(1_000)),
+    storageKey: `rl-advent-${adventCampaignYear}-${me.id}`,
+  };
+}
+
+/** The calendar's sheet, opened over any tab by `?avent=true`, from December 1 to 25. */
+export function AdventCalendar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { season, storageKey } = useAdventSeason();
   if (!season.availableThrough) return null;
 
   return (
-    <aside className="flex justify-center px-4 py-3 lg:justify-end">
-      <SheetLink
-        sheet="avent"
-        className={`${buttonVariants({ variant: 'outline' })} advent-festive gap-3 font-semibold`}
-      >
-        <Gift aria-hidden="true" />
-        Calendrier de l’Avent
-        <Snowflake aria-hidden="true" />
-      </SheetLink>
-      <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-        {open && <CalendarContent key={storageKey} season={season} storageKey={storageKey} />}
-      </Dialog>
-    </aside>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      {open && <CalendarContent key={storageKey} season={season} storageKey={storageKey} />}
+    </Dialog>
   );
 }
 

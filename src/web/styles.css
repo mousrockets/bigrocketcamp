@@ -1152,6 +1152,85 @@ html:has([data-gate]) body {
   background-blend-mode: soft-light, normal;
 }
 
+/* The Advent card on L'équipe: the app's dark glass, dressed for Christmas with a few lights only, as the best
+   seasonal designs do. Fairy lights hang along its top, Santa's hat sits on its corner, and its 24 doors are
+   those of an Advent calendar. Its red is the season's, a decoration that means nothing else. */
+.advent-card {
+  --advent-red: #d0303c;
+}
+.advent-warmth {
+  background: radial-gradient(55% 90% at 100% 0%, color-mix(in srgb, var(--advent-red) 18%, transparent), transparent 70%);
+}
+/* The string of lights: fairy lights in a warm white, as on a tree, on a thin wire sagging between hooks; each one
+   twinkles at its own pace. */
+.advent-lights {
+  --advent-glow: color-mix(in srgb, var(--cost) 30%, white);
+}
+.advent-lights path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.16);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.advent-lights i {
+  position: absolute;
+  top: 3.5px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--advent-glow);
+  box-shadow:
+    0 0 4px 1px var(--advent-glow),
+    0 0 12px 2px color-mix(in srgb, var(--advent-glow) 45%, transparent);
+  animation: advent-twinkle 2.8s ease-in-out infinite;
+}
+.advent-lights i:nth-child(3n + 2) { animation-delay: -0.9s; animation-duration: 3.4s; }
+.advent-lights i:nth-child(3n + 3) { animation-delay: -1.8s; animation-duration: 2.3s; }
+.advent-lights i:nth-child(5n + 1) { animation-delay: -2.4s; }
+@keyframes advent-twinkle {
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 2px var(--advent-glow);
+  }
+}
+.advent-hat {
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.45));
+}
+.advent-hat-felt {
+  fill: var(--advent-red);
+}
+.advent-hat-shine {
+  fill: rgb(255 255 255 / 0.18);
+}
+.advent-hat-fur {
+  fill: var(--color-t1);
+}
+/* A door of the calendar: closed, still locked, today's lit, or opened on its carol. */
+.advent-door {
+  color: var(--color-t2);
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.14);
+}
+.advent-door-locked {
+  opacity: 0.45;
+}
+.advent-door-today {
+  color: var(--advent-red);
+  font-weight: 700;
+  background: var(--color-t1);
+  box-shadow: 0 0 14px rgb(255 255 255 / 0.45);
+  animation: advent-door-glow 2.4s ease-in-out infinite;
+}
+@keyframes advent-door-glow {
+  50% { box-shadow: 0 0 4px rgb(255 255 255 / 0.15); }
+}
+.advent-door-open {
+  color: var(--color-t1);
+  background: rgb(0 0 0 / 0.35);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.6);
+}
+
 .advent-scratch {
   cursor: crosshair;
 }
