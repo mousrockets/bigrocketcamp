@@ -11,8 +11,8 @@
   // The instance lives on its own domain: no workers.dev address, no preview URLs to configure twice.
   "workers_dev": false,
   "preview_urls": false,
-  // Every hour: closes the months that ended (idempotent, cheap). See src/worker/index.ts.
-  "triggers": { "crons": ["5 * * * *"] },
+  // Hourly club tasks, plus 09:00 Paris time during December (08:00 UTC in winter).
+  "triggers": { "crons": ["5 * * * *", "0 8 * 12 *"] },
   // The id and creation time of the running version: /api/health shows when it was deployed.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "d1_databases": [

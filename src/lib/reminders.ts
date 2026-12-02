@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
 import { confirmedRosters } from './board';
 import { readClubPlayers, rosterOf } from './club';
 import { readChallengeRules } from './club-rules';
@@ -8,7 +8,7 @@ import type { Database } from './db';
 import { clubStats, debtOf } from './domain';
 import { orm } from './orm';
 import { reminderDeviceIdOf } from './reminder-device';
-import { exercises, matchResults, members, pushSubscriptions, sessions } from './schema';
+import { adventProgress, exercises, matchResults, members, pushSubscriptions, sessions } from './schema';
 
 // The daily reminder's subscriptions, and the debts it announces. The sending itself is the Worker's
 // (src/worker/reminders.ts): it holds the keys.
@@ -77,6 +77,7 @@ export async function saveReminder(
         auth: subscription.keys.auth,
         hour,
         lastSentDay: sql`CASE WHEN ${sameMember} THEN COALESCE(${pushSubscriptions.lastSentDay}, ${startsTomorrow}) ELSE ${startsTomorrow} END`,
+        lastAdventDay: sql`CASE WHEN ${sameMember} THEN ${pushSubscriptions.lastAdventDay} ELSE NULL END`,
         lastDebt: sql`CASE WHEN ${sameMember} THEN ${pushSubscriptions.lastDebt} ELSE NULL END`,
       },
     });
@@ -200,4 +201,50 @@ export async function forgetIdleReminders(db: Database, sessionsActiveIfExpiring
         ),
     ),
   );
+}
+
+/** Claim one Advent reminder per subscribed device and Paris day, even if a scheduled run is repeated. */
+export async function claimAdventReminders(db: Database, today: string, door: number, limit: number) {
+  const query = orm(db);
+  const unsent = or(isNull(pushSubscriptions.lastAdventDay), lt(pushSubscriptions.lastAdventDay, today));
+  const next = query
+    .select({ id: pushSubscriptions.id })
+    .from(pushSubscriptions)
+    .where(
+      and(
+        unsent,
+        notExists(
+          query
+            .select({ door: adventProgress.door })
+            .from(adventProgress)
+            .where(
+              and(
+                eq(adventProgress.memberId, pushSubscriptions.memberId),
+                eq(adventProgress.door, door),
+                eq(adventProgress.opened, true),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(pushSubscriptions.id))
+    .limit(limit);
+  return query
+    .update(pushSubscriptions)
+    .set({ lastAdventDay: today })
+    .where(and(unsent, inArray(pushSubscriptions.id, next)))
+    .returning({
+      id: pushSubscriptions.id,
+      endpoint: pushSubscriptions.endpoint,
+      p256dh: pushSubscriptions.p256dh,
+      auth: pushSubscriptions.auth,
+    });
+}
+
+export async function releaseAdventReminders(db: Database, today: string, ids: string[]) {
+  if (ids.length)
+    await orm(db)
+      .update(pushSubscriptions)
+      .set({ lastAdventDay: null })
+      .where(and(eq(pushSubscriptions.lastAdventDay, today), inArray(pushSubscriptions.id, ids)));
 }

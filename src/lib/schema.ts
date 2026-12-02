@@ -571,6 +571,7 @@ export const pushSubscriptions = sqliteTable(
     hour: integer('hour').notNull().default(19),
     /** The Paris day of the last reminder sent: one a day. */
     lastSentDay: text('last_sent_day'),
+    lastAdventDay: text('last_advent_day'),
     /** The debt that reminder announced: the next one says whether it grew. */
     lastDebt: real('last_debt'),
     created: text('created').notNull().default(isoNow),
@@ -621,3 +622,26 @@ export const syncRemovals = sqliteTable('sync_removals', {
   key: text('key').notNull(),
   subkey: text('subkey'),
 });
+
+/** Advent posters are provisioned in the private club database, outside the public source repository. */
+export const adventPosterChunks = sqliteTable(
+  'advent_poster_chunks',
+  {
+    door: integer('door').notNull(),
+    part: integer('part').notNull(),
+    png: text('png').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.door, table.part] })],
+);
+
+export const adventProgress = sqliteTable(
+  'advent_progress',
+  {
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    door: integer('door').notNull(),
+    opened: integer('opened', { mode: 'boolean' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.memberId, table.door] })],
+);

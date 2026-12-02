@@ -74,6 +74,9 @@ export function NotificationSettings() {
             {error && <ErrorNote errors={[networkError(error)]} />}
             {blocked && !error && <ErrorNote errors={[blockedMessage]} />}
             <Availability support={support} configured={settings.isSuccess ? publicKey !== null : true} />
+            {ready && (
+              <Note>Du 1er au 24 décembre 2026, tu reçois aussi la case de l’Avent à 9 h, heure de Paris.</Note>
+            )}
           </>
         }
       >

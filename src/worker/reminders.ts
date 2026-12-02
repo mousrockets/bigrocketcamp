@@ -1,8 +1,11 @@
 import { buildPushPayload, type VapidKeys, vapidHeaders } from '@block65/webcrypto-web-push';
+import { adventReminderDoor } from '../lib/advent-calendar';
+import { hasAdventPoster } from '../lib/advent-posters';
 import { parisDay } from '../lib/days';
 import type { Database } from '../lib/db';
-import { type ReminderPush, reminderPush, reminderTag } from '../lib/reminder-messages';
+import { type ReminderPush, reminderPush } from '../lib/reminder-messages';
 import {
+  claimAdventReminders,
   type DueReminder,
   dueReminders,
   forgetIdleReminders,
@@ -10,6 +13,7 @@ import {
   readDebts,
   readMemberDevice,
   recordSent,
+  releaseAdventReminders,
 } from '../lib/reminders';
 import { sessionLifetime } from './auth';
 
@@ -60,7 +64,7 @@ export async function deliver(
   let request: Awaited<ReturnType<typeof buildPushPayload>>;
   try {
     request = await buildPushPayload(
-      { data: JSON.stringify(push), options: { ttl: reminderTtlSeconds, urgency: 'normal', topic: reminderTag } },
+      { data: JSON.stringify(push), options: { ttl: reminderTtlSeconds, urgency: 'normal', topic: push.tag } },
       { endpoint: device.endpoint, expirationTime: null, keys: { p256dh: device.p256dh, auth: device.auth } },
       vapid,
     );
@@ -130,4 +134,32 @@ export async function sendTestReminder(env: Env, memberId: string, id: string, f
   }
   if (outcome === 'failed')
     throw withStatus('Le service de notifications n’a pas répondu. Réessaie dans un instant.', 502);
+}
+
+export async function sendAdventReminders(env: Env, now: number, fetcher: Fetcher = fetch) {
+  const door = adventReminderDoor(now);
+  const vapid = vapidOf(env);
+  if (!door || !vapid || !(await hasAdventPoster(env.DB, door)) || !(await signs(vapid))) return;
+
+  const day = parisDay(now);
+  await forgetIdleReminders(env.DB, now + sessionLifetime - idleAfterMs);
+  const devices = await claimAdventReminders(env.DB, day, door, reminderBatch);
+  const push: ReminderPush = {
+    title: `🎄 La case n° ${door} de Rocket League est prête !`,
+    body: 'Ouvre le calendrier pour découvrir ton affiche.',
+    url: `/?avent=true&caseAvent=${door}`,
+    tag: 'advent-reminder',
+  };
+  const outcomes = await Promise.all(
+    devices.map(async (device) => ({ id: device.id, outcome: await deliver(device, push, vapid, fetcher) })),
+  );
+  await releaseAdventReminders(
+    env.DB,
+    day,
+    outcomes.filter(({ outcome }) => outcome === 'failed').map(({ id }) => id),
+  );
+  await forgetReminders(
+    env.DB,
+    outcomes.filter(({ outcome }) => outcome === 'gone').map(({ id }) => id),
+  );
 }

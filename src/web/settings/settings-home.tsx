@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
+import { Gift } from 'lucide-react';
+import { adventSeason } from '../../lib/advent-calendar';
 import { count, formatHour } from '../../lib/format';
 import { versionLabel } from '../../lib/version';
 import { signOut } from '../api';
@@ -9,6 +11,7 @@ import { epicNotice } from '../components/epic-notice';
 import { Badge } from '../components/ui/badge';
 import { Item, ItemContent } from '../components/ui/item';
 import { Switch } from '../components/ui/switch';
+import { useNow } from '../hooks/use-now';
 import { useSounds } from '../hooks/use-sounds';
 import { collectorsQuery, identitiesQuery, membersQuery } from '../queries';
 import { forgetThisDevice } from '../reminders';
@@ -33,6 +36,7 @@ import { RowIcon, RowLabel, RowValue, SettingsCard, SettingsHomePage, SettingsRo
 export function SettingsHome() {
   const club = useClub();
   const isAdmin = club.me.role === 'admin';
+  const { archived } = adventSeason(useNow(60_000));
 
   return (
     <SettingsHomePage kicker={club.name}>
@@ -52,6 +56,26 @@ export function SettingsHome() {
             <Chevron />
           </SettingsRow>
           <MembersRow />
+          <SettingsRow render={<Link to="/reglages/avent" />}>
+            <RowIcon>
+              <Gift />
+            </RowIcon>
+            <RowLabel>Importer les affiches de Noël</RowLabel>
+            <Chevron />
+          </SettingsRow>
+        </SettingsCard>
+      )}
+      {archived && (
+        <SettingsCard>
+          <SettingsRow
+            render={<Link to="/reglages" search={{ avent: true, archiveAvent: true }} resetScroll={false} />}
+          >
+            <RowIcon>
+              <Gift />
+            </RowIcon>
+            <RowLabel>Archives · Noël 2026</RowLabel>
+            <Chevron />
+          </SettingsRow>
         </SettingsCard>
       )}
       <DeviceGroup />

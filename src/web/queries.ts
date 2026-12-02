@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import {
+  adventProgress,
   type Candidate,
   type CollectorDevice,
   collectorDevices,
@@ -142,3 +143,12 @@ export const remindersQuery = queryOptions({
   queryFn: (): Promise<ReminderSettings> => dataOf(api.reminders.$get(), reminderSettings, 'Rappels indisponibles.'),
   refetchOnWindowFocus: 'always',
 });
+
+export const adventProgressQuery = (memberId: string) =>
+  queryOptions({
+    queryKey: ['advent-progress', memberId],
+    queryFn: () => dataOf(api.advent.progress.$get(), adventProgress, 'Calendrier indisponible.'),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });

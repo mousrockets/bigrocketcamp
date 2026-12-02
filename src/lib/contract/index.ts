@@ -1,6 +1,7 @@
 // What the API accepts and answers, shared by the Worker and the web app. Each input has its French messages;
 // each answer, the schema the app parses it with. The routes are typed from these (Hono RPC: `AppType`).
 
+export * from './advent';
 export * from './auth';
 export * from './board';
 export * from './club';
