@@ -78,7 +78,7 @@ export function TeamPage() {
   const shown = typeof fiche === 'number' ? (club.roster[fiche] ?? null) : null;
 
   return (
-    <main className="relative flex min-h-dvh flex-col pt-[max(60px,calc(env(safe-area-inset-top)+12px))] pb-[120px] lg:px-[clamp(20px,5vw,72px)] lg:pt-11 lg:pb-16">
+    <main className="page-top relative flex min-h-dvh flex-col pb-[120px] lg:px-[clamp(20px,5vw,72px)] lg:pb-16">
       <div
         aria-hidden="true"
         className="top-glow pointer-events-none absolute inset-x-0 top-0 h-[360px] bg-[radial-gradient(90%_60%_at_50%_-12%,rgba(70,120,220,.16),rgba(0,0,0,0)_70%)] lg:h-[440px] lg:bg-[radial-gradient(60%_70%_at_30%_-15%,rgba(70,120,220,.13),rgba(0,0,0,0)_70%)]"

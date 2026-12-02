@@ -363,6 +363,22 @@
   text-transform: uppercase;
 }
 
+/* The room above a tab's header. In the app installed on an iPhone, iOS blurs the page under the status bar and about
+   20 px below it, whatever the page does: the header starts 24 px below the status bar, out of that blur. */
+@utility page-top {
+  padding-top: max(60px, calc(env(safe-area-inset-top) + 24px));
+  @media (width >= 64rem) {
+    padding-top: 44px;
+  }
+}
+/* The same above a page opened from a tab, whose way back sits a little higher. */
+@utility page-top-back {
+  padding-top: max(40px, calc(env(safe-area-inset-top) + 22px));
+  @media (width >= 64rem) {
+    padding-top: 44px;
+  }
+}
+
 /* Liquid glass: the tab bar and the + button. A light border drawn by a conic gradient, masked to a 1 px ring. */
 @layer components {
   .glass {

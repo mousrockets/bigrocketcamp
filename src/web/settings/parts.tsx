@@ -19,7 +19,7 @@ function Glow() {
   );
 }
 
-const pageClass = 'relative flex min-h-dvh flex-col pb-[120px] lg:px-[clamp(20px,5vw,72px)] lg:pt-11 lg:pb-16';
+const pageClass = 'relative flex min-h-dvh flex-col pb-[120px] lg:px-[clamp(20px,5vw,72px)] lg:pb-16';
 const wrapClass = 'relative flex w-full flex-col lg:mx-auto lg:max-w-[1060px] lg:gap-14';
 const contentClass =
   'flex animate-rise flex-col gap-7 px-4 [animation-delay:.06s] lg:max-w-[640px] lg:gap-[30px] lg:px-0 lg:pt-0';
@@ -27,7 +27,7 @@ const contentClass =
 /** The Réglages tab itself: its title, its groups, then the version and Epic's notice among them. */
 export function SettingsHomePage({ kicker, children }: { kicker: string; children: ReactNode }) {
   return (
-    <main className={cn(pageClass, 'pt-[max(60px,calc(env(safe-area-inset-top)+12px))]')}>
+    <main className={cn(pageClass, 'page-top')}>
       <Glow />
       <div className={wrapClass}>
         <header className="flex animate-rise items-end justify-between gap-4 px-5 pt-2 lg:p-0">
@@ -45,7 +45,7 @@ export function SettingsHomePage({ kicker, children }: { kicker: string; childre
 /** A screen opened from Réglages: the way back, a small kicker above its title, its groups, Epic's notice. */
 export function SettingsPage({ kicker, title, children }: { kicker: string; title: string; children: ReactNode }) {
   return (
-    <main className={cn(pageClass, 'pt-[max(40px,calc(env(safe-area-inset-top)-4px))]')}>
+    <main className={cn(pageClass, 'page-top-back')}>
       <Glow />
       <div className={wrapClass}>
         <header className="flex animate-rise flex-col gap-1.5 px-5 pt-0 lg:p-0">
