@@ -571,7 +571,6 @@ export const pushSubscriptions = sqliteTable(
     hour: integer('hour').notNull().default(19),
     /** The Paris day of the last reminder sent: one a day. */
     lastSentDay: text('last_sent_day'),
-    lastAdventDay: text('last_advent_day'),
     /** The debt that reminder announced: the next one says whether it grew. */
     lastDebt: real('last_debt'),
     created: text('created').notNull().default(isoNow),

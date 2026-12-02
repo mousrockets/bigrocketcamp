@@ -188,4 +188,4 @@ Les affiches du club sont stockées dans D1. Le dépôt GitHub est public et ne 
 
 Dans Réglages → Importer les affiches de Noël, un administrateur du club sélectionne les 24 PNG décompressés hors du dépôt. Un nouvel import remplace l’image de la même case. Les archives conservent les affiches révélées par le compte avant la fin de la campagne. Les membres qui ont gratté des cases dans l’ancienne version les synchronisent en ouvrant l’app pendant la campagne.
 
-La tâche de décembre utilise les mêmes abonnements et clés VAPID que les rappels quotidiens. Elle envoie la notification à 9 h, heure de Paris, du 1er au 24 décembre quand l’affiche du jour est en base. La notification ouvre cette case dans l’app. Une case déjà découverte ne donne plus lieu à ce rappel. La progression se synchronise par compte. La suppression du compte efface cette progression. Sur iPhone, les membres doivent ajouter l’app à l’écran d’accueil et autoriser les notifications dans Réglages.
+La progression est associée au compte et disparaît lorsque le compte est supprimé.

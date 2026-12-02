@@ -1741,13 +1741,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "last_advent_day": {
-          "name": "last_advent_day",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "last_debt": {
           "name": "last_debt",
           "type": "real",

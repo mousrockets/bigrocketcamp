@@ -1,4 +1,4 @@
-import { parisDay, parisHour } from './days';
+import { parisDay } from './days';
 
 export const adventCampaignYear = 2026;
 
@@ -22,10 +22,6 @@ export function adventSeason(at: Date | number | string = new Date()) {
 
 export function canOpenAdventDoor(door: number, at: Date | number | string = new Date()): boolean {
   return Number.isInteger(door) && door >= 1 && door <= adventSeason(at).availableThrough;
-}
-
-export function adventReminderDoor(at: number): number | null {
-  return parisHour(at) === 9 ? adventSeason(at).dailyDoor : null;
 }
 
 export const adventPosterPath = (door: number) => `/api/advent/posters/${door}`;

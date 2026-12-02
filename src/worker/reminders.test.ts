@@ -4,7 +4,7 @@ import { reminderDeviceIdOf } from '../lib/reminder-device';
 import { reminderMessages } from '../lib/reminder-messages';
 import { saveReminder } from '../lib/reminders';
 import { app } from './app';
-import { reminderBatch, sendAdventReminders, sendDailyReminders } from './reminders';
+import { reminderBatch, sendDailyReminders } from './reminders';
 
 // The daily reminder, from the switch in Réglages to the notification a device decrypts.
 
@@ -451,37 +451,8 @@ test('a deleted account takes its reminders with it', async () => {
   expect(await subscriptionCount()).toBe(0);
 });
 
-describe('the Advent reminder', () => {
+describe('the Advent calendar', () => {
   const at9 = Date.parse('2026-12-02T08:00:00Z');
-
-  beforeEach(async () => {
-    await env.DB.prepare('DELETE FROM advent_poster_chunks').run();
-  });
-
-  test('sends the exact unlocked case once per subscribed device, even for overlapping runs', async () => {
-    const phone = await aDevice('advent-alice');
-    await turnOn(alice, phone, 19);
-    const services = pushServices();
-    await sendAdventReminders(withKeys, at9, services.fetcher);
-    expect(services.sent).toHaveLength(0);
-
-    await env.DB.prepare("INSERT INTO advent_poster_chunks VALUES (2, 0, 'AQI=')").run();
-    await sendAdventReminders(withKeys, at9 - 60_000, services.fetcher);
-    await sendAdventReminders(withKeys, at9 + 86_400_000 * 23, services.fetcher);
-    expect(services.sent).toHaveLength(0);
-
-    await Promise.all([
-      sendAdventReminders(withKeys, at9, services.fetcher),
-      sendAdventReminders(withKeys, at9, services.fetcher),
-    ]);
-    const [sent] = services.sent;
-    expect(services.sent).toHaveLength(1);
-    expect(sent?.headers.get('topic')).toBe('advent-reminder');
-    expect(sent && (await decrypt(phone, sent.body))).toMatchObject({
-      title: '🎄 La case n° 2 de Rocket League est prête !',
-      url: '/?avent=true&caseAvent=2',
-    });
-  });
 
   test('keeps progress separate by member and never downgrades or opens a future card', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -495,13 +466,6 @@ describe('the Advent reminder', () => {
       expect(await (await put([], [2])).json()).toEqual({ opened: [2], dismissed: [] });
       expect(await (await call('/advent/progress', bob)).json()).toEqual({ opened: [], dismissed: [] });
       expect((await call('/advent/progress', null)).status).toBe(401);
-
-      await env.DB.prepare("INSERT INTO advent_poster_chunks VALUES (2, 0, 'AQI=')").run();
-      const phone = await aDevice('already-opened');
-      await turnOn(alice, phone);
-      const services = pushServices();
-      await sendAdventReminders(withKeys, at9, services.fetcher);
-      expect(services.sent).toHaveLength(0);
     } finally {
       vi.useRealTimers();
     }

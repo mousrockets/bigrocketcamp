@@ -1,17 +1,9 @@
 /// <reference lib="esnext.typedarrays" />
 
-import { and, asc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { Database } from './db';
 import { orm, statementOf } from './orm';
 import { adventPosterChunks } from './schema';
-
-export async function hasAdventPoster(db: Database, door: number): Promise<boolean> {
-  const [poster] = await orm(db)
-    .select({ door: adventPosterChunks.door })
-    .from(adventPosterChunks)
-    .where(and(eq(adventPosterChunks.door, door), eq(adventPosterChunks.part, 0)));
-  return Boolean(poster);
-}
 
 export async function readAdventPoster(db: Database, door: number): Promise<Blob | null> {
   const chunks = await orm(db)

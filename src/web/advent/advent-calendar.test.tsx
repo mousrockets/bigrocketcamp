@@ -66,7 +66,7 @@ test('keeps the calendar on December 25 and removes it at Paris midnight', async
   expect(screen.queryByText('Archives · Noël 2026')).toBeNull();
 });
 
-test('opens the requested day from a notification and leaves future days locked', async () => {
+test('opens the requested day from a direct link and leaves future days locked', async () => {
   vi.setSystemTime(new Date('2026-12-03T08:00:00Z'));
   renderInApp(<AdventCalendar open requestedDoor={2} onClose={() => {}} />);
   expect(await screen.findByRole('button', { name: /2 décembre · à gratter/ })).toHaveAttribute('aria-pressed', 'true');

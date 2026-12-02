@@ -4,5 +4,3 @@ CREATE TABLE `advent_poster_chunks` (
 	`png` text NOT NULL,
 	PRIMARY KEY(`door`, `part`)
 );
---> statement-breakpoint
-ALTER TABLE `push_subscriptions` ADD `last_advent_day` text;
