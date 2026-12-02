@@ -25,10 +25,8 @@ export function TabPage({
   return (
     <main
       className={cn(
-        'relative flex min-h-dvh flex-col pb-[120px] lg:px-[clamp(20px,5vw,72px)] lg:pt-11 lg:pb-16',
-        back
-          ? 'pt-[max(40px,calc(env(safe-area-inset-top)-4px))]'
-          : 'pt-[max(60px,calc(env(safe-area-inset-top)+12px))]',
+        'relative flex min-h-dvh flex-col pb-[120px] lg:px-[clamp(20px,5vw,72px)] lg:pb-16',
+        back ? 'page-top-back' : 'page-top',
       )}
     >
       <div
