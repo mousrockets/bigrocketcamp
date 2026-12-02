@@ -4,6 +4,7 @@ import { isoDate } from '../lib/version';
 import { type AppEnv, requireAdmin, requireMember } from './auth';
 import { requireMemberOrCollector } from './collectors';
 import { noStore } from './respond';
+import { adventRoutes } from './routes/advent';
 import { authRoutes } from './routes/auth';
 import { clubLogoRoutes, clubNameRoutes, clubRoutes, clubRuleRoutes } from './routes/club';
 import { collectorDeviceRoutes, collectorRoutes } from './routes/collector';
@@ -55,6 +56,7 @@ const publicRoutes = app
   .route('/reminders/stop', reminderOptOutRoutes);
 
 // Everything below needs a signed-in member.
+app.use('/advent/*', requireMember);
 app.use('/state', requireMember);
 app.use('/exercise', requireMember);
 app.use('/reaction', requireMember);
@@ -76,6 +78,7 @@ app.use('/collectors', requireMember);
 app.use('/members', requireMember, requireAdmin);
 
 const routes = publicRoutes
+  .route('/advent', adventRoutes)
   .route('/state', stateRoutes)
   .route('/exercise', exerciseRoutes)
   .route('/reaction', reactionRoutes)

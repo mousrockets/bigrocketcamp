@@ -9,18 +9,27 @@ export function SheetLink({
   sheet,
   children,
   className,
+  onClick,
   'aria-label': label,
 }: {
   sheet: ShellSheet;
   children: ReactNode;
   className?: string;
+  onClick?: () => void;
   'aria-label'?: string;
 }) {
   const { pathname } = useLocation();
   return (
     // Every tab lives in the shell, which owns the sheets: the current tab's address keeps its own path, and the
     // page stays where it was scrolled, behind the sheet and once it closes.
-    <Link to={pathname as '/'} search={{ [sheet]: true }} resetScroll={false} className={className} aria-label={label}>
+    <Link
+      to={pathname as '/'}
+      search={{ [sheet]: true }}
+      resetScroll={false}
+      className={className}
+      aria-label={label}
+      onClick={onClick}
+    >
       {children}
     </Link>
   );
@@ -30,5 +39,13 @@ export function SheetLink({
 export function useCloseSheet() {
   const navigate = useNavigate();
   return (sheet: ShellSheet) =>
-    void navigate({ to: '.', search: (previous) => ({ ...previous, [sheet]: undefined }), resetScroll: false });
+    void navigate({
+      to: '.',
+      search: (previous) => ({
+        ...previous,
+        [sheet]: undefined,
+        ...(sheet === 'avent' && { caseAvent: undefined, archiveAvent: undefined }),
+      }),
+      resetScroll: false,
+    });
 }

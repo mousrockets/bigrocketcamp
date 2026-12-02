@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { cn } from 'cn';
 import { formatNumber, plural } from '../../lib/format';
+import { useClub } from '../club';
 import { SheetLink } from '../components/sheet-link';
 import { Card } from '../components/ui/card';
+import { adventProgressQuery } from '../queries';
 import { readOpened, useAdventSeason } from './advent-calendar';
 import { carolForDoor } from './carols';
 
@@ -15,8 +18,10 @@ const doors = Array.from({ length: 24 }, (_, index) => index + 1);
  */
 export function AdventCard() {
   const { season, storageKey } = useAdventSeason();
+  const { me } = useClub();
+  const progress = useQuery({ ...adventProgressQuery(me.id), enabled: !!season.availableThrough });
   if (!season.availableThrough) return null;
-  const opened = readOpened(storageKey);
+  const opened = [...new Set([...readOpened(storageKey), ...(progress.data?.opened ?? [])])];
   const today = season.dailyDoor;
   const waiting = today !== null && !opened.includes(today);
   const late = season.availableThrough - opened.length;
@@ -27,7 +32,7 @@ export function AdventCard() {
       ? (carolForDoor(today)?.title ?? 'Carte grattée')
       : 'Joyeux Noël !';
   const note = waiting
-    ? 'Le Père Noël y a caché un chant.'
+    ? 'Gratte-la pour découvrir ton affiche.'
     : today !== null
       ? 'Carte grattée. Monte le son.'
       : late > 0
@@ -50,7 +55,7 @@ export function AdventCard() {
           <span className="font-semibold text-[11px] text-t2 uppercase tracking-[.06em]">Calendrier de l’Avent</span>
           <SheetLink
             sheet="avent"
-            className="title-display text-[26px] text-t1 [line-height:1.05] after:absolute after:inset-0 after:rounded-[inherit]"
+            className="title-display min-h-11 content-center text-[26px] text-t1 [line-height:1.05] after:absolute after:inset-0 after:rounded-[inherit]"
           >
             {title}
           </SheetLink>

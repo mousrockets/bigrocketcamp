@@ -1,5 +1,5 @@
-﻿import { Gift } from 'lucide-react';
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Gift } from 'lucide-react';
+import { type PointerEvent, type ReactNode, useRef, useState } from 'react';
 import { formatNumber } from '../../lib/format';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -15,29 +15,17 @@ export function ScratchCard({
   revealed,
   revealing,
   onReveal,
-  onStored,
   children,
 }: {
   door: number;
   revealed: boolean;
   revealing: boolean;
   onReveal: () => void;
-  onStored: () => void;
   children: ReactNode;
 }) {
   const [scratched, setScratched] = useState<ReadonlySet<number>>(() => new Set());
   const coverage = useRef(new Set<number>());
   const stroke = useRef<{ pointerId: number; point: Point } | null>(null);
-  const store = useRef(onStored);
-  store.current = onStored;
-
-  useEffect(() => {
-    if (!revealing) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = setTimeout(() => store.current(), reduced ? 0 : 1_250);
-    return () => clearTimeout(timer);
-  }, [revealing]);
-
   function scratch(event: PointerEvent<HTMLDivElement>, start: boolean) {
     if (revealed || (start ? event.button !== 0 || stroke.current : stroke.current?.pointerId !== event.pointerId))
       return;
@@ -61,11 +49,7 @@ export function ScratchCard({
         }
       }
     }
-    if (coverage.current.size >= revealThreshold) {
-      onReveal();
-    } else if (coverage.current.size !== before) {
-      setScratched(new Set(coverage.current));
-    }
+    if (coverage.current.size !== before) setScratched(new Set(coverage.current));
   }
 
   return (
@@ -83,6 +67,13 @@ export function ScratchCard({
             aria-hidden="true"
             onPointerDown={(event) => scratch(event, true)}
             onPointerMove={(event) => scratch(event, false)}
+            onPointerUp={(event) => {
+              if (stroke.current?.pointerId !== event.pointerId) return;
+              scratch(event, false);
+              stroke.current = null;
+              // Touch releases carry the user activation Safari needs to play the carol.
+              if (coverage.current.size >= revealThreshold) onReveal();
+            }}
             onLostPointerCapture={() => {
               stroke.current = null;
             }}

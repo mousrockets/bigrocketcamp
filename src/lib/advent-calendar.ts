@@ -23,3 +23,12 @@ export function adventSeason(at: Date | number | string = new Date()) {
 export function canOpenAdventDoor(door: number, at: Date | number | string = new Date()): boolean {
   return Number.isInteger(door) && door >= 1 && door <= adventSeason(at).availableThrough;
 }
+
+export const adventPosterPath = (door: number) => `/api/advent/posters/${door}`;
+
+export const maxAdventPosterBytes = 5_000_000;
+
+export function adventPosterDoor(name: string): number | null {
+  const match = /^jour_(0[1-9]|1\d|2[0-4])\.png$/.exec(name);
+  return match ? Number(match[1]) : null;
+}

@@ -1,4 +1,7 @@
 import {
+  type AdventProgress,
+  adventPosterSaved,
+  adventProgress,
   type ClubNameInput,
   type ComparedProInput,
   done,
@@ -98,6 +101,16 @@ export const uploadClubLogo = (image: Blob): Promise<void> =>
 
 export const removeClubLogo = (): Promise<void> => sent(api.club.logo.$delete(), 'Retrait du logo impossible.');
 
+export const uploadAdventPoster = (file: File) =>
+  dataOf(
+    api.advent.posters.import[':name'].$put(
+      { param: { name: file.name } },
+      { headers: { 'Content-Type': 'image/png' }, init: { body: file } },
+    ),
+    adventPosterSaved,
+    'Import impossible. Réessaie.',
+  );
+
 /** An exercise as declared: its id is chosen by the page, so that resending it never counts twice. */
 export interface Declaration {
   id: string;
@@ -157,3 +170,6 @@ export async function requestSignInCode(email: string): Promise<string | null> {
 
 export const verifySignInCode = ({ email, code }: { email: string; code: string }) =>
   sent(guestApi.auth.verify.$post({ json: { email, code } }), 'Code incorrect ou expiré.');
+
+export const saveAdventProgress = (json: AdventProgress) =>
+  dataOf(api.advent.progress.$put({ json }), adventProgress, 'Progression du calendrier indisponible.');

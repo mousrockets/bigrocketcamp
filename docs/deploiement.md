@@ -181,3 +181,11 @@ On utilise toujours les versions les plus récentes possibles, chacune testée p
 - **Dépendances et actions GitHub** : Dependabot ouvre chaque lundi une PR groupée pour les versions mineures, et une PR par version majeure. Une faille connue déclenche aussitôt une PR de sécurité. Toutes fusionnent seules si la CI passe.
 - **Node** : la dernière LTS, dans `.node-version`, utilisée par la CI et par les builds Cloudflare. Dependabot ne la suit pas : chaque nouvelle LTS (fin octobre) se monte à la main. `engines` garde l'ancienne LTS en minimum, pour les contributeurs pas encore à jour.
 - **Moteur des Workers** : il ne suit pas Node, mais le `compatibility_date` de `wrangler.jsonc`, que Dependabot ne touche pas. Après chaque montée de `wrangler` ou de `@cloudflare/vitest-plugin`, avancer cette date à celle du plus ancien `workerd` installé (`npm ls workerd` : la version `1.AAAAMMJJ.x` donne la date), lire les [changements de compatibilité](https://developers.cloudflare.com/workers/configuration/compatibility-flags/) intervenus entre les deux dates, lancer `npm run types` puis `npm run check`.
+
+## Calendrier de l’Avent 2026
+
+Les affiches du club sont stockées dans D1. Le dépôt GitHub est public et ne contient pas les fichiers des affiches. L’API vérifie la connexion et la date de la case avant de retourner son image.
+
+Dans Réglages → Importer les affiches de Noël, un administrateur du club sélectionne les 24 PNG décompressés hors du dépôt. Un nouvel import remplace l’image de la même case. Les archives conservent les affiches révélées par le compte avant la fin de la campagne. Les membres qui ont gratté des cases dans l’ancienne version les synchronisent en ouvrant l’app pendant la campagne.
+
+La progression est associée au compte et disparaît lorsque le compte est supprimé.

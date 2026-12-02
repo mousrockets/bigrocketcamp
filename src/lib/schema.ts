@@ -621,3 +621,26 @@ export const syncRemovals = sqliteTable('sync_removals', {
   key: text('key').notNull(),
   subkey: text('subkey'),
 });
+
+/** Advent posters are provisioned in the private club database, outside the public source repository. */
+export const adventPosterChunks = sqliteTable(
+  'advent_poster_chunks',
+  {
+    door: integer('door').notNull(),
+    part: integer('part').notNull(),
+    png: text('png').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.door, table.part] })],
+);
+
+export const adventProgress = sqliteTable(
+  'advent_progress',
+  {
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    door: integer('door').notNull(),
+    opened: integer('opened', { mode: 'boolean' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.memberId, table.door] })],
+);

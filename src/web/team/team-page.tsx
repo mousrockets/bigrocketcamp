@@ -92,9 +92,9 @@ export function TeamPage() {
           </span>
         </header>
 
+        <AdventCard />
         {!board && <TeamPending error={error} />}
         {mine && <DebtHero debt={mine.debt} streak={mine.streak} />}
-        <AdventCard />
         {players.length > 0 && <TeamCarousel players={players} />}
         <PlayerSheet
           name={shown}

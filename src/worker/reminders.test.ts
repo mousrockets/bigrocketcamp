@@ -146,8 +146,64 @@ async function pushups(id: string, player: string, count: number, author: string
 let alice: string;
 let bob: string;
 
+function poster(bytes: number) {
+  const png = new Uint8Array(58);
+  const view = new DataView(png.buffer);
+  view.setUint32(0, 0x89504e47);
+  view.setUint32(4, 0x0d0a1a0a);
+  view.setUint32(8, 13);
+  view.setUint32(12, 0x49484452);
+  view.setUint32(16, 1365);
+  view.setUint32(20, 2048);
+  view.setUint32(33, 1);
+  view.setUint32(37, 0x49444154);
+  png[41] = bytes;
+  view.setUint32(50, 0x49454e44);
+  return png;
+}
+
+function importPoster(cookie: string, png: Uint8Array<ArrayBuffer>, name = 'jour_01.png') {
+  return app.fetch(
+    new Request(`${origin}/api/advent/posters/import/${name}`, {
+      method: 'PUT',
+      headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'image/png' },
+      body: png,
+    }),
+    withKeys,
+  );
+}
+
+test('only an administrator can upload and replace a correctly named poster', async () => {
+  expect((await importPoster(bob, poster(1))).status).toBe(403);
+  expect((await importPoster(alice, poster(1), 'jour_25.png')).status).toBe(400);
+  expect((await importPoster(alice, new Uint8Array(58))).status).toBe(415);
+  expect((await importPoster(alice, poster(1))).status).toBe(200);
+  expect((await importPoster(alice, poster(2))).status).toBe(200);
+
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-12-01T08:00:00Z'));
+    expect((await call('/advent/posters/1', null)).status).toBe(401);
+    expect((await call('/advent/posters/2', alice)).status).toBe(404);
+    const response = await call('/advent/posters/1', bob);
+    expect(response.headers.get('Content-Type')).toBe('image/png');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(poster(2));
+    const opened = { opened: [1], dismissed: [] };
+    for (let attempt = 0; attempt < 2; attempt++)
+      expect(await (await call('/advent/progress', alice, 'PUT', opened)).json()).toEqual(opened);
+    expect(await (await call('/advent/progress', bob)).json()).toEqual({ opened: [], dismissed: [] });
+    vi.setSystemTime(new Date('2026-12-26T08:00:00Z'));
+    expect((await call('/advent/posters/1', alice)).status).toBe(200);
+    expect((await call('/advent/posters/1', bob)).status).toBe(404);
+    expect((await call('/advent/progress', bob, 'PUT', opened)).status).toBe(400);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 beforeEach(async () => {
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM advent_poster_chunks'),
     env.DB.prepare('DELETE FROM push_subscriptions'),
     env.DB.prepare('DELETE FROM sessions'),
     env.DB.prepare('DELETE FROM exercises'),
@@ -393,4 +449,46 @@ test('a deleted account takes its reminders with it', async () => {
   await turnOn(bob, await aDevice('bob-phone'));
   expect((await call('/profile', bob, 'DELETE')).status).toBe(204);
   expect(await subscriptionCount()).toBe(0);
+});
+
+describe('the Advent calendar', () => {
+  const at9 = Date.parse('2026-12-02T08:00:00Z');
+
+  test('keeps progress separate by member and never downgrades or opens a future card', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(at9);
+      const put = (opened: number[], dismissed: number[]) =>
+        call('/advent/progress', alice, 'PUT', { opened, dismissed });
+      expect((await put([3], [])).status).toBe(400);
+      expect(await (await put([], [2])).json()).toEqual({ opened: [], dismissed: [2] });
+      expect(await (await put([2], [])).json()).toEqual({ opened: [2], dismissed: [] });
+      expect(await (await put([], [2])).json()).toEqual({ opened: [2], dismissed: [] });
+      expect(await (await call('/advent/progress', bob)).json()).toEqual({ opened: [], dismissed: [] });
+      expect((await call('/advent/progress', null)).status).toBe(401);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('only serves poster bytes to club members for unlocked dates in Paris', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(at9);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO advent_poster_chunks VALUES (2, 1, 'AwQ=')"),
+        env.DB.prepare("INSERT INTO advent_poster_chunks VALUES (2, 0, 'AQI=')"),
+        env.DB.prepare("INSERT INTO advent_poster_chunks VALUES (3, 0, 'BQY=')"),
+      ]);
+      expect((await call('/advent/posters/2', null)).status).toBe(401);
+      expect((await call('/advent/posters/3', alice)).status).toBe(404);
+      const poster = await call('/advent/posters/2', alice);
+      expect(poster.status).toBe(200);
+      expect(poster.headers.get('Content-Type')).toBe('image/png');
+      expect(poster.headers.get('Cache-Control')).toBe('no-store');
+      expect([...new Uint8Array(await poster.arrayBuffer())]).toEqual([1, 2, 3, 4]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

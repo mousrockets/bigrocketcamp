@@ -1,13 +1,18 @@
-import { Lock } from 'lucide-react';
-import { useState } from 'react';
-import { adventCampaignYear, adventSeason } from '../../lib/advent-calendar';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Gift, Lock } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { adventCampaignYear, adventPosterPath, adventSeason } from '../../lib/advent-calendar';
+import type { AdventProgress } from '../../lib/contract/advent';
 import { formatNumber } from '../../lib/format';
 import { useClub } from '../club';
-import { Button } from '../components/ui/button';
+import { SheetLink } from '../components/sheet-link';
+import { Button, buttonVariants } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog';
 import { useNow } from '../hooks/use-now';
-import { CarolPlayer } from './carol-player';
-import { carolForDoor } from './carols';
+import { useSounds } from '../hooks/use-sounds';
+import { adventProgressQuery } from '../queries';
+import { saveAdventProgress } from '../writes';
+import { useCarolPlayback } from './carol-player';
 import { ScratchCard } from './scratch-card';
 
 const doors = Array.from({ length: 24 }, (_, index) => index + 1);
@@ -21,83 +26,174 @@ export function readOpened(key: string) {
   }
 }
 
-/** The season of the calendar at this second, and where this member's found cards are kept on this device. */
+type CalendarProps = {
+  open: boolean;
+  requestedDoor?: number | undefined;
+  archive?: boolean;
+  hideInvite?: boolean;
+  onClose: () => void;
+};
+
 export function useAdventSeason() {
   const { me } = useClub();
+  return { season: adventSeason(useNow(1_000)), storageKey: `rl-advent-${adventCampaignYear}-${me.id}` };
+}
+
+export function AdventCalendar(props: CalendarProps) {
+  const { me } = useClub();
+  const season = adventSeason(useNow(1_000));
+  const showArchive = Boolean(props.archive && season.archived);
+  if (!season.availableThrough && !showArchive) return null;
+  return <MemberCalendar key={me.id} {...props} memberId={me.id} season={{ ...season, archived: showArchive }} />;
+}
+
+function recordDoors(key: string, value: number[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // The state remains available in this tab when browser storage is disabled.
+  }
+}
+
+function combineDoors(left: number[], right: number[]) {
+  return [...new Set([...left, ...right])];
+}
+
+function useProgress(memberId: string) {
+  const openedKey = `rl-advent-${adventCampaignYear}-${memberId}`;
+  const dismissedKey = `${openedKey}-dismissed`;
+  const [localOpened, setLocalOpened] = useState(() => readOpened(openedKey));
+  const [localDismissed, setLocalDismissed] = useState(() => readOpened(dismissedKey));
+  const query = adventProgressQuery(memberId);
+  const remote = useQuery(query);
+  const client = useQueryClient();
+  const { mutate } = useMutation({
+    mutationFn: saveAdventProgress,
+    onSuccess: (saved) =>
+      client.setQueryData<AdventProgress>(query.queryKey, (previous) => ({
+        opened: combineDoors(previous?.opened ?? [], saved.opened),
+        dismissed: combineDoors(previous?.dismissed ?? [], saved.dismissed),
+      })),
+  });
+
+  useEffect(() => {
+    const data = remote.data;
+    if (!data || !remote.dataUpdatedAt) return;
+    recordDoors(openedKey, combineDoors(combineDoors(readOpened(openedKey), localOpened), data.opened));
+    recordDoors(dismissedKey, combineDoors(combineDoors(readOpened(dismissedKey), localDismissed), data.dismissed));
+
+    const opened = localOpened.filter((door) => !data.opened.includes(door));
+    const dismissed = localDismissed.filter((door) => !data.dismissed.includes(door) && !data.opened.includes(door));
+    if (opened.length || dismissed.length) mutate({ opened, dismissed });
+  }, [remote.data, remote.dataUpdatedAt, localOpened, localDismissed, openedKey, dismissedKey, mutate]);
+
+  function update(key: string, current: number[], door: number, set: (doors: number[]) => void) {
+    const next = combineDoors(combineDoors(readOpened(key), current), [door]);
+    recordDoors(key, next);
+    set(next);
+  }
+
   return {
-    season: adventSeason(useNow(1_000)),
-    storageKey: `rl-advent-${adventCampaignYear}-${me.id}`,
+    opened: combineDoors(localOpened, remote.data?.opened ?? []),
+    dismissed: combineDoors(localDismissed, remote.data?.dismissed ?? []),
+    ready: remote.isFetched || remote.fetchStatus === 'paused',
+    reveal: (door: number) => update(openedKey, localOpened, door, setLocalOpened),
+    dismiss: (door: number) => update(dismissedKey, localDismissed, door, setLocalDismissed),
   };
 }
 
-/** The calendar's sheet, opened over any tab by `?avent=true`, from December 1 to 25. */
-export function AdventCalendar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { season, storageKey } = useAdventSeason();
-  if (!season.availableThrough) return null;
+function MemberCalendar({
+  memberId,
+  season,
+  open,
+  requestedDoor,
+  hideInvite,
+  onClose,
+}: CalendarProps & { memberId: string; season: ReturnType<typeof adventSeason> }) {
+  const { opened, dismissed, ready, reveal, dismiss } = useProgress(memberId);
+  const day = season.dailyDoor;
+  const invite = ready && day !== null && !open && !hideInvite && !opened.includes(day) && !dismissed.includes(day);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      {open && <CalendarContent key={storageKey} season={season} storageKey={storageKey} />}
-    </Dialog>
+    <>
+      {invite && (
+        <section
+          key={day}
+          aria-label="Case du jour"
+          className="advent-invite advent-festive fixed inset-x-4 bottom-[max(100px,calc(env(safe-area-inset-bottom)+76px))] z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-line p-3 shadow-xl lg:right-4 lg:bottom-4 lg:left-auto"
+        >
+          <Gift aria-hidden="true" className="size-8 shrink-0 text-win" />
+          <div>
+            <p className="m-0 font-semibold">Découvre la case n° {formatNumber(day)} !</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              <SheetLink
+                sheet="avent"
+                className={buttonVariants({ variant: 'secondary' })}
+                onClick={() => dismiss(day)}
+              >
+                Découvrir
+              </SheetLink>
+              <Button variant="ghost" onClick={() => dismiss(day)}>
+                Plus tard
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+      <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+        {open && (
+          <CalendarContent
+            key={requestedDoor}
+            season={season}
+            opened={opened}
+            requestedDoor={requestedDoor}
+            onReveal={reveal}
+          />
+        )}
+      </Dialog>
+    </>
   );
 }
 
 function CalendarContent({
-  season: { dailyDoor, availableThrough },
-  storageKey,
+  season: { dailyDoor, availableThrough, archived },
+  opened,
+  requestedDoor,
+  onReveal,
 }: {
   season: ReturnType<typeof adventSeason>;
-  storageKey: string;
+  opened: number[];
+  requestedDoor: number | undefined;
+  onReveal: (door: number) => void;
 }) {
-  const [opened, setOpened] = useState(() => readOpened(storageKey));
-  const [selected, setSelected] = useState(() => (dailyDoor && !opened.includes(dailyDoor) ? dailyDoor : null));
-  const [revealing, setRevealing] = useState(false);
-  const door = selected && selected <= availableThrough ? selected : null;
+  const [selected, setSelected] = useState(() =>
+    requestedDoor && requestedDoor <= availableThrough
+      ? requestedDoor
+      : dailyDoor && !opened.includes(dailyDoor)
+        ? dailyDoor
+        : null,
+  );
+  const door = selected && (archived ? opened.includes(selected) : selected <= availableThrough) ? selected : null;
   const isOpened = door !== null && opened.includes(door);
-  const showSong = isOpened || revealing;
-
-  function reveal(door: number) {
-    setRevealing(true);
-    const next = [...new Set([...readOpened(storageKey), ...opened, door])];
-    setOpened(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // The card stays open for this visit when the browser refuses storage.
-    }
-  }
 
   return (
     <DialogContent className="inset-x-0 top-auto bottom-0 max-h-[90dvh] max-w-none translate-x-0 sm:max-w-none translate-y-0 overflow-y-auto rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:inset-x-auto lg:top-1/2 lg:bottom-auto lg:left-1/2 lg:max-w-md lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-xl">
-      <DialogTitle>Calendrier de l’Avent</DialogTitle>
-      <DialogDescription>Une carte musicale par jour, du 1er au 24 décembre.</DialogDescription>
-      {door !== null && (
-        <ScratchCard
-          key={door}
-          door={door}
-          revealed={showSong}
-          revealing={revealing}
-          onReveal={() => reveal(door)}
-          onStored={() => {
-            setRevealing(false);
-            setSelected(null);
-          }}
-        >
-          {revealing && <p className="font-display text-xl">{carolForDoor(door)?.title}</p>}
-          {!revealing && <CarolPlayer door={door} />}
-        </ScratchCard>
-      )}
+      <DialogTitle>{archived ? 'Archives · Noël 2026' : 'Calendrier de l’Avent'}</DialogTitle>
+      <DialogDescription>
+        {archived ? 'Les affiches que tu as découvertes.' : 'Une affiche à gratter par jour, du 1er au 24 décembre.'}
+      </DialogDescription>
+      {door !== null && <PosterCard key={door} door={door} opened={isOpened} onReveal={() => onReveal(door)} />}
       <section aria-label="Calendrier" className="grid grid-cols-6 gap-2">
         {doors.map((day) => {
-          const locked = day > availableThrough;
-          const collected = opened.includes(day) && !(revealing && day === door);
-          const state = locked ? 'à venir' : collected ? 'découverte' : 'à gratter';
+          const collected = opened.includes(day);
+          const locked = archived ? !collected : day > availableThrough;
+          const state = locked ? (archived ? 'non découverte' : 'à venir') : collected ? 'découverte' : 'à gratter';
           return (
             <Button
               key={day}
               variant={collected ? 'secondary' : 'outline'}
               className={collected ? 'text-win' : undefined}
-              disabled={locked || revealing}
+              disabled={locked}
               aria-pressed={day === door}
               aria-label={`${formatNumber(day)} décembre · ${state}`}
               onClick={() => setSelected(day)}
@@ -109,8 +205,60 @@ function CalendarContent({
         })}
       </section>
       <p role="status" className="text-t2">
-        {formatNumber(opened.length - Number(revealing))} / 24 cartes découvertes
+        {formatNumber(opened.length)} / 24 cartes découvertes
       </p>
     </DialogContent>
+  );
+}
+
+function PosterCard({ door, opened, onReveal }: { door: number; opened: boolean; onReveal: () => void }) {
+  const [revealing, setRevealing] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [imageAttempt, setImageAttempt] = useState(0);
+  const { playing, failed, toggle } = useCarolPlayback(door);
+  const [sounds] = useSounds();
+
+  return (
+    <ScratchCard
+      door={door}
+      revealed={opened || revealing}
+      revealing={revealing}
+      onReveal={() => {
+        setRevealing(true);
+        if (sounds) void toggle();
+      }}
+    >
+      {imageFailed ? (
+        <>
+          <p role="status">L’affiche est indisponible pour le moment.</p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setImageFailed(false);
+              setImageAttempt((previous) => previous + 1);
+            }}
+          >
+            Recharger l’affiche
+          </Button>
+        </>
+      ) : (
+        <img
+          key={imageAttempt}
+          src={adventPosterPath(door)}
+          alt={`Affiche Rocket League du ${formatNumber(door)} décembre`}
+          className="mx-auto max-h-[50dvh] w-full rounded-lg object-contain"
+          width={1365}
+          height={2048}
+          onLoad={() => {
+            if (!opened) onReveal();
+          }}
+          onError={() => setImageFailed(true)}
+        />
+      )}
+      <Button type="button" variant="outline" onClick={() => void toggle()}>
+        {playing ? 'Arrêter la musique' : 'Écouter la musique'}
+      </Button>
+      {failed && <p role="status">Le son est indisponible. Réessaie.</p>}
+    </ScratchCard>
   );
 }

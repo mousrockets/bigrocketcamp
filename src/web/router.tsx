@@ -6,6 +6,7 @@ import { rulesLanguages } from './matches/golden-rules';
 import { GoldenRulesPage } from './matches/golden-rules-page';
 import { MatchesPage } from './matches/matches-page';
 import { AccountSettings } from './settings/account';
+import { AdventImport } from './settings/advent-import';
 import { ClubSettings } from './settings/club-info';
 import { CollectorSettings } from './settings/collector';
 import { IdentitiesSettings } from './settings/identities';
@@ -40,6 +41,8 @@ const shellRoute = createRoute({
     ranks: sheetParameter,
     regles: sheetParameter,
     avent: sheetParameter,
+    archiveAvent: sheetParameter,
+    caseAvent: z.number().int().min(1).max(24).optional().catch(undefined),
     recap: monthParameter,
   }),
 });
@@ -106,6 +109,7 @@ const settingsRoute = createRoute({ getParentRoute: () => shellRoute, path: '/re
 const settingsScreens = (
   [
     ['/reglages/compte', AccountSettings],
+    ['/reglages/avent', AdventImport],
     ['/reglages/collecteur', CollectorSettings],
     ['/reglages/identites', IdentitiesSettings],
     ['/reglages/club', ClubSettings],
