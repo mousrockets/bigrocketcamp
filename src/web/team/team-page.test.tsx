@@ -36,6 +36,16 @@ const board = boardWith({
   ],
 });
 
+test.each([390, 1440])('shows the Advent calendar directly below the member’s debt at %i px', async (width) => {
+  setViewportWidth(width);
+  vi.setSystemTime(new Date('2026-12-02T09:00:00Z'));
+  renderInApp(<TeamPage />, { board });
+  const debt = await screen.findByRole('region', { name: 'Ta dette' });
+  const calendar = screen.getByRole('region', { name: 'Calendrier de l’Avent' });
+  expect(debt.nextElementSibling).toBe(calendar);
+  expect(within(calendar).getByRole('link', { name: 'Ta carte du jour' })).toHaveAttribute('href', '/?avent=true');
+});
+
 test('shows the shape of the debt and the cards while the results arrive', async () => {
   renderInApp(<TeamPage />, { board: null });
   expect(await screen.findByRole('status', { name: 'Les résultats arrivent' })).toBeInTheDocument();
