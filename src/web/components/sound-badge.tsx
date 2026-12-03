@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { cn } from 'cn';
 import { Lock } from 'lucide-react';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { formatNumber } from '../../lib/format';
 import { type SoundId, soundFamilies, soundOf, sounds } from '../../lib/sounds';
 import { soundCollectionsQuery } from '../queries';
 import { rankRgb } from '../team/stats';
 import { BadgeMotion } from './badge-motion';
-import { playSound } from './sound-player';
+import { type SoundPlayer, soundPlayer } from './sound-player';
 import { Button } from './ui/button';
 
 // The sound badges: a medal glowing in its family's rank colour, and the collection of every player. The movements
@@ -17,14 +17,22 @@ export const badgeUrl = (id: SoundId) => `/badges/${id}.png`;
 
 /** A won badge plays its sound at a tap, and pulses while it plays. */
 export function usePlayingSound() {
+  const player = useRef<SoundPlayer | null>(null);
+  useEffect(() => () => player.current?.stop(), []);
+  const stop = () => {
+    player.current?.stop();
+    setPlaying(null);
+  };
   const [playing, setPlaying] = useState<SoundId | null>(null);
   const [scene, setScene] = useState<{ sound: SoundId; take: number }>();
   const play = (id: SoundId) => {
+    player.current?.stop();
     setScene((last) => ({ sound: id, take: (last?.take ?? 0) + 1 }));
     setPlaying(id);
-    playSound(id, () => setPlaying((current) => (current === id ? null : current)));
+    player.current = soundPlayer();
+    player.current.play(id, () => setPlaying((current) => (current === id ? null : current)));
   };
-  return [playing, play, scene] as const;
+  return [playing, play, scene, stop] as const;
 }
 
 export function SoundMedal({
@@ -60,7 +68,7 @@ export function SoundMedal({
 /** A player's badges, family by family; a tap on a won badge plays its sound. A complete family shines. */
 export function SoundCollection({ player }: { player: string }) {
   const { data, isError } = useQuery(soundCollectionsQuery);
-  const [playing, play, scene] = usePlayingSound();
+  const [playing, play, scene, stop] = usePlayingSound();
   const won = new Map(
     (data?.find((collection) => collection.player === player)?.badges ?? []).flatMap(({ sound, count }) =>
       sound ? [[sound, count] as const] : [],
@@ -94,7 +102,7 @@ export function SoundCollection({ player }: { player: string }) {
               {complete && <span className="badge-family-name label-caps">{family.name} · complète</span>}
               <ul
                 aria-label={complete ? `${family.name}, famille complète` : family.name}
-                className="m-0 grid list-none grid-cols-5 gap-x-1 p-0"
+                className="m-0 grid list-none grid-cols-2 gap-3 lg:grid-cols-3 p-0"
               >
                 {members.map(({ id, name }, index) => {
                   const count = won.get(id);
@@ -109,12 +117,26 @@ export function SoundCollection({ player }: { player: string }) {
                           variant="medal"
                           size="medal"
                           aria-label={count > 1 ? `${name}, gagné ${formatNumber(count)} fois` : name}
-                          title="Écouter"
-                          onClick={() => play(id)}
+                          className="sound-card"
+                          data-active={playing === id || undefined}
+                          title="Maintiens pour écouter"
+                          onPointerDown={(event) => {
+                            if (event.button !== 0) return;
+                            event.currentTarget.setPointerCapture(event.pointerId);
+                            play(id);
+                          }}
+                          onPointerUp={stop}
+                          onPointerCancel={stop}
+                          onLostPointerCapture={stop}
+                          onBlur={stop}
+                          onClick={(event) => {
+                            if (event.detail === 0) play(id);
+                          }}
                         >
                           <span className="relative">
                             <SoundMedal
                               sound={id}
+                              className="size-[112px]"
                               playing={playing === id}
                               take={scene?.sound === id ? scene.take : undefined}
                             />

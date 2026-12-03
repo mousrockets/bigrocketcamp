@@ -12,6 +12,7 @@ export const soundUrl = (id: SoundId) => `/sounds/${id}.mp3`;
 export interface SoundPlayer {
   /** Plays the sound; `onEnd` runs once it stops, by itself or cut short. */
   play: (id: SoundId, onEnd?: () => void) => void;
+  stop: () => void;
 }
 
 /**
@@ -26,14 +27,22 @@ export function soundPlayer(): SoundPlayer {
   } catch {
     audio = null;
   }
+  let finish: (() => void) | undefined;
   return {
+    stop() {
+      audio?.pause();
+      finish?.();
+    },
     play(id, onEnd) {
       let ended = false;
+      let timeout: ReturnType<typeof setTimeout>;
       const end = () => {
         if (ended) return;
         ended = true;
+        clearTimeout(timeout);
         onEnd?.();
       };
+      finish = end;
       if (!audio) return end();
       try {
         const playing = audio;
@@ -41,7 +50,7 @@ export function soundPlayer(): SoundPlayer {
         playing.onerror = end;
         playing.src = soundUrl(id);
         void playing.play()?.catch(end);
-        setTimeout(() => {
+        timeout = setTimeout(() => {
           playing.pause();
           end();
         }, maxMs);
@@ -52,5 +61,3 @@ export function soundPlayer(): SoundPlayer {
     },
   };
 }
-
-export const playSound = (id: SoundId, onEnd?: () => void) => soundPlayer().play(id, onEnd);

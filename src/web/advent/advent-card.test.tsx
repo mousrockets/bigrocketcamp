@@ -24,7 +24,7 @@ test('shows the carol found once the day’s card is scratched', async () => {
   vi.setSystemTime(new Date('2026-12-02T08:00:00Z'));
   localStorage.setItem(storageKey, JSON.stringify([2]));
   renderInApp(<AdventCard />);
-  expect(await screen.findByRole('link', { name: 'Douce nuit' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Jingle Bells (piano rapide)' })).toBeInTheDocument();
   expect(screen.getByText('Carte grattée. Monte le son.')).toBeInTheDocument();
 });
 

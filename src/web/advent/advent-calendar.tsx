@@ -258,6 +258,17 @@ function PosterCard({ door, opened, onReveal }: { door: number; opened: boolean;
       <Button type="button" variant="outline" onClick={() => void toggle()}>
         {playing ? 'Arrêter la musique' : 'Écouter la musique'}
       </Button>
+      <p className="text-xs text-t3">
+        Musique de Kevin MacLeod ·{' '}
+        <a href="https://incompetech.com/" target="_blank" rel="noreferrer">
+          Incompetech
+        </a>{' '}
+        ·{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+          CC BY 4.0
+        </a>{' '}
+        · extrait adapté
+      </p>
       {failed && <p role="status">Le son est indisponible. Réessaie.</p>}
     </ScratchCard>
   );
