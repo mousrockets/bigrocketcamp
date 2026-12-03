@@ -4,7 +4,7 @@ import { carolForDoor } from './carols';
 test('gives each door a different recording and rejects invalid days', () => {
   const recordings = Array.from({ length: 24 }, (_, index) => carolForDoor(index + 1));
   expect(recordings.map((recording) => recording?.src)).toEqual(
-    Array.from({ length: 24 }, (_, index) => `/advent-carols/${index + 1}.mp3`),
+    Array.from({ length: 24 }, (_, index) => `/advent-carols/noel-${index + 1}.mp3`),
   );
   expect(new Set(recordings.map((recording) => recording?.title)).size).toBe(24);
   expect(carolForDoor(0)).toBeUndefined();
