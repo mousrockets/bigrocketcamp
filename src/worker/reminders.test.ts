@@ -465,10 +465,10 @@ describe('the Advent calendar', () => {
 
       const response = await call('/advent/posters/1', bob);
       expect(response.status).toBe(200);
-      expect(response.headers.get('Content-Type')).toBe('image/png');
+      expect(response.headers.get('Content-Type')).toBe('image/webp');
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(poster(1));
       expect(release).toHaveBeenCalledWith(
-        'https://github.com/mousrockets/bigrocketcamp/releases/download/advent-posters-2026/jour_01.png',
+        'https://github.com/mousrockets/bigrocketcamp/releases/download/advent-posters-2026/jour_01.webp',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     } finally {
