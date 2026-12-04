@@ -29,7 +29,7 @@ export function usePlayingSound() {
     player.current?.stop();
     setScene((last) => ({ sound: id, take: (last?.take ?? 0) + 1 }));
     setPlaying(id);
-    player.current = soundPlayer();
+    player.current = soundPlayer(false);
     player.current.play(id, () => setPlaying((current) => (current === id ? null : current)));
   };
   return [playing, play, scene, stop] as const;
@@ -58,7 +58,7 @@ export function SoundMedal({
       style={{ '--medal': rankRgb(tier) } as CSSProperties}
     >
       {/* A locked badge shows its silhouette only, under a lock. */}
-      <img src={badgeUrl(sound)} alt="" width={112} height={112} loading="lazy" decoding="async" />
+      <img src={badgeUrl(sound)} alt="" width={112} height={112} loading="eager" decoding="async" />
       {!locked && take !== undefined && <BadgeMotion key={take} sound={sound} url={badgeUrl(sound)} />}
       {locked && <Lock className="absolute inset-0 m-auto size-4 text-t2 drop-shadow-[0_1px_2px_rgba(0,0,0,.8)]" />}
     </span>
@@ -67,7 +67,9 @@ export function SoundMedal({
 
 /** A player's badges, family by family; a tap on a won badge plays its sound. A complete family shines. */
 export function SoundCollection({ player }: { player: string }) {
-  const { data, isError } = useQuery(soundCollectionsQuery);
+  const { data, isError, isPending, refetch } = useQuery(soundCollectionsQuery);
+  const pressedAt = useRef(0);
+  const held = useRef(false);
   const [playing, play, scene, stop] = usePlayingSound();
   const won = new Map(
     (data?.find((collection) => collection.player === player)?.badges ?? []).flatMap(({ sound, count }) =>
@@ -88,6 +90,13 @@ export function SoundCollection({ player }: { player: string }) {
           <span className="text-[20px] text-t3">/{sounds.length}</span>
         </b>
       </div>
+      <p className="text-xs text-t3">Touche un badge pour écouter. Maintiens pour l’animer.</p>
+      {isPending && <p role="status">Chargement des badges…</p>}
+      {isError && (
+        <Button variant="outline" onClick={() => void refetch()}>
+          Réessayer
+        </Button>
+      )}
       <ol className="m-0 flex list-none flex-col gap-1 p-0">
         {soundFamilies.map((family, familyIndex) => {
           const members = sounds.filter((sound) => sound.family === familyIndex);
@@ -102,16 +111,12 @@ export function SoundCollection({ player }: { player: string }) {
               {complete && <span className="badge-family-name label-caps">{family.name} · complète</span>}
               <ul
                 aria-label={complete ? `${family.name}, famille complète` : family.name}
-                className="m-0 grid list-none grid-cols-2 gap-3 lg:grid-cols-3 p-0"
+                className="m-0 grid list-none grid-cols-5 gap-1 p-0"
               >
-                {members.map(({ id, name }, index) => {
+                {members.map(({ id, name }) => {
                   const count = won.get(id);
                   return (
-                    <li
-                      key={id}
-                      className="flex animate-rise justify-center"
-                      style={{ animationDelay: `${0.15 + (familyIndex * 5 + index) * 0.02}s` }}
-                    >
+                    <li key={id} className="flex min-w-0 justify-center">
                       {count ? (
                         <Button
                           variant="medal"
@@ -119,24 +124,28 @@ export function SoundCollection({ player }: { player: string }) {
                           aria-label={count > 1 ? `${name}, gagné ${formatNumber(count)} fois` : name}
                           className="sound-card"
                           data-active={playing === id || undefined}
-                          title="Maintiens pour écouter"
+                          title="Toucher pour écouter, maintenir pour animer"
                           onPointerDown={(event) => {
                             if (event.button !== 0) return;
+                            pressedAt.current = Date.now();
+                            held.current = false;
                             event.currentTarget.setPointerCapture(event.pointerId);
                             play(id);
                           }}
-                          onPointerUp={stop}
+                          onPointerUp={() => {
+                            held.current = Date.now() - pressedAt.current > 350;
+                            if (held.current) stop();
+                          }}
                           onPointerCancel={stop}
-                          onLostPointerCapture={stop}
                           onBlur={stop}
                           onClick={(event) => {
-                            if (event.detail === 0) play(id);
+                            if (!held.current || event.detail === 0) play(id);
                           }}
                         >
                           <span className="relative">
                             <SoundMedal
                               sound={id}
-                              className="size-[112px]"
+                              className="size-[48px] lg:size-[60px]"
                               playing={playing === id}
                               take={scene?.sound === id ? scene.take : undefined}
                             />

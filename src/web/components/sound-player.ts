@@ -19,11 +19,11 @@ export interface SoundPlayer {
  * A player made during the member's tap: phones only let a page play sound in answer to a tap, and the drawn sound
  * comes later, once the API answers.
  */
-export function soundPlayer(): SoundPlayer {
+export function soundPlayer(unlock = true): SoundPlayer {
   let audio: HTMLAudioElement | null = null;
   try {
-    audio = new Audio(silence);
-    void audio.play()?.catch(() => undefined);
+    audio = new Audio(unlock ? silence : undefined);
+    if (unlock) void audio.play()?.catch(() => undefined);
   } catch {
     audio = null;
   }
