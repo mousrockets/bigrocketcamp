@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { cn } from 'cn';
-import { Square, Zap } from 'lucide-react';
+import { Flag, LoaderCircle, Square, Zap } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import type { PlaySession } from '../../lib/contract';
 import { formatAge, formatNumber, formatSigned } from '../../lib/format';
@@ -209,6 +209,7 @@ function LiveSession({ player, session }: { player: SessionPlayer; session: Play
           <AccountProgress key={account.kind} account={account} player={player} />
         ))}
       </ul>
+      {player.me && <MatchEnded player={player} now={now} />}
       <span className="flex items-center justify-between gap-2 text-[11px] text-t3">
         <span>{player.readAt ? `Relevé ${formatAge(player.readAt, now)}` : 'Premier relevé dans 2 min'}</span>
         {player.me && (
@@ -220,13 +221,44 @@ function LiveSession({ player, session }: { player: SessionPlayer; session: Play
       </span>
       {player.me && (
         <span className="border-line border-t-[.5px] pt-2.5 text-[11px] text-t3 text-pretty [line-height:1.45]">
-          {both
-            ? 'Pendant que tu joues, tes comptes solo et duo sont relevés toutes les 2 min'
-            : 'Pendant que tu joues, ton compte est relevé toutes les 2 min'}
-          {' : aucun peak ne t’échappe. La session s’arrête seule si ton MMR ne bouge plus pendant 30 min.'}
+          {both ? 'Tes comptes solo et duo sont relevés' : 'Ton compte est relevé'}
+          {
+            ' toutes les 2 min, et quelques secondes après chaque « Match terminé ». La session s’arrête seule si ton MMR ne bouge plus pendant 30 min.'
+          }
         </span>
       )}
     </section>
+  );
+}
+
+/** How long the button waits for the new rating after a tap: the API ignores a second tap this soon. */
+const matchEndedWait = 60_000;
+
+/**
+ * The member says their match just ended: the rank source reads their accounts within seconds. The button waits for
+ * a rating of theirs to move, or a minute at most.
+ */
+function MatchEnded({ player, now }: { player: SessionPlayer; now: number }) {
+  const { refresh } = useBoardState();
+  const ratings = player.accounts.map((account) => account.mmr).join(' ');
+  const [tapped, setTapped] = useState<{ at: number; ratings: string } | null>(null);
+  const action = useMutation({
+    mutationFn: () => playSessionAction('matchEnded'),
+    onSuccess: async () => {
+      navigator.vibrate?.(24);
+      setTapped({ at: Date.now(), ratings });
+      await refresh();
+    },
+  });
+  const waiting = tapped !== null && tapped.ratings === ratings && now - tapped.at < matchEndedWait;
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant="cta" size="cta" disabled={action.isPending || waiting} onClick={() => action.mutate()}>
+        {waiting ? <LoaderCircle className="animate-spin" /> : <Flag fill="currentColor" />}
+        {waiting ? 'Ton MMR arrive…' : 'Match terminé'}
+      </Button>
+      {action.error && <span className="text-[13px] text-destructive">{action.error.message}</span>}
+    </div>
   );
 }
 

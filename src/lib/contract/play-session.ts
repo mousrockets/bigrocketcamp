@@ -6,7 +6,10 @@ import type { Known } from './shared';
 // ends on its own.
 
 export const invalidPlaySession = 'Action de session invalide.';
-export const playSessionAction = z.object({ action: z.enum(['start', 'stop'], says(invalidPlaySession)) });
+// `matchEnded`: a match of the member's just ended, for the rank source to read their accounts within seconds.
+export const playSessionAction = z.object({
+  action: z.enum(['start', 'stop', 'matchEnded'], says(invalidPlaySession)),
+});
 export type PlaySessionAction = z.input<typeof playSessionAction>;
 
 /** A session under way, as every member sees it in Matchs. */

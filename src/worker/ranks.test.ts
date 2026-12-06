@@ -459,6 +459,7 @@ describe('the rank source health', () => {
       lastReadAt: null,
       sessionUntil: null,
       sessionPlayers: [],
+      sessionMatchAt: null,
     });
     const observedAt = new Date().toISOString();
     await post([rank(1180, observedAt)]);
@@ -467,6 +468,7 @@ describe('the rank source health', () => {
       lastReadAt: observedAt,
       sessionUntil: null,
       sessionPlayers: [],
+      sessionMatchAt: null,
     });
   });
 
