@@ -114,7 +114,7 @@ test('the member stops their own session, and reads how it works', async () => {
   // Past the solo peak all time.
   expect(live).toHaveTextContent('Peak all time battu : 1 240. GG !');
   expect(live).toHaveTextContent(
-    'Pendant que tu joues, tes comptes solo et duo sont relevés toutes les 2 min : aucun peak ne t’échappe. La session s’arrête seule si ton MMR ne bouge plus pendant 30 min.',
+    'Tes comptes solo et duo sont relevés toutes les 2 min, et quelques secondes après chaque « Match terminé ». La session s’arrête seule si ton MMR ne bouge plus pendant 30 min.',
   );
   await userEvent.click(within(live).getByRole('button', { name: 'Terminer' }));
   expect(sent).toContainEqual({ method: 'POST', path: '/api/play-session', body: { action: 'stop' } });
@@ -128,7 +128,29 @@ test('without a solo account, the session shows the duo one alone', async () => 
   });
   const live = await screen.findByRole('region', { name: 'Session de bob' });
   expect(within(live).getAllByRole('listitem')).toHaveLength(1);
-  expect(live).toHaveTextContent('Pendant que tu joues, ton compte est relevé toutes les 2 min');
+  expect(live).toHaveTextContent('Ton compte est relevé toutes les 2 min');
+});
+
+test('the member says their match ended, and waits for their new rating', async () => {
+  const sent = api(bobPlaying);
+  renderInApp(<MatchesPage />, {
+    path: '/matchs',
+    club: asBob,
+    board: boardWith({ doublesRanks: [ranks('bob', { mmr: 1310, best: 1360 })], playSessions: [bobPlaying] }, asBob),
+  });
+  const live = await screen.findByRole('region', { name: 'Session de bob' });
+  await userEvent.click(within(live).getByRole('button', { name: 'Match terminé' }));
+  expect(sent).toContainEqual({ method: 'POST', path: '/api/play-session', body: { action: 'matchEnded' } });
+  expect(await within(live).findByRole('button', { name: 'Ton MMR arrive…' })).toBeDisabled();
+});
+
+test('only the member sees the way to say their match ended', async () => {
+  renderInApp(<MatchesPage />, {
+    path: '/matchs',
+    board: boardWith({ doublesRanks: [ranks('bob', { mmr: 1310, best: 1360 })], playSessions: [bobPlaying] }),
+  });
+  const live = await screen.findByRole('region', { name: 'Session de bob' });
+  expect(within(live).queryByRole('button', { name: 'Match terminé' })).not.toBeInTheDocument();
 });
 
 test('a session that ended shows no more', async () => {

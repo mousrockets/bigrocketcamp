@@ -36,6 +36,7 @@ const activity = async () =>
   (await call('/api/ranks/activity', { 'X-Rank-Source-Key': rankKey })).json<{
     sessionUntil: string | null;
     sessionPlayers: string[];
+    sessionMatchAt: string | null;
   }>();
 
 let kevin: string;
@@ -102,5 +103,56 @@ describe('a play session', () => {
 
   test('refuses an action it does not know', async () => {
     expect((await act(kevin, 'pause')).status).toBe(400);
+  });
+});
+
+describe('a match ended', () => {
+  const lastTap = async () =>
+    (
+      await env.DB.prepare("SELECT match_ended_at AS at FROM play_sessions WHERE player = 'kevin'").first<{
+        at: string | null;
+      }>()
+    )?.at ?? null;
+
+  test('tells the rank source to read the member’s accounts at once', async () => {
+    await act(kevin, 'start');
+    expect((await activity()).sessionMatchAt).toBeNull();
+    const ended = await act(kevin, 'matchEnded');
+    expect(ended.status).toBe(200);
+    expect(await ended.json()).toMatchObject({ session: { player: 'kevin' } });
+    const at = await lastTap();
+    expect(at).not.toBeNull();
+    expect(await activity()).toMatchObject({ sessionPlayers: ['kevin'], sessionMatchAt: at });
+  });
+
+  test('a second tap within a minute changes nothing, a later one counts', async () => {
+    await act(kevin, 'start');
+    await act(kevin, 'matchEnded');
+    const first = await lastTap();
+    await act(kevin, 'matchEnded');
+    expect(await lastTap()).toBe(first);
+    const earlier = new Date(Date.now() - 61_000).toISOString();
+    await env.DB.prepare("UPDATE play_sessions SET match_ended_at = ? WHERE player = 'kevin'").bind(earlier).run();
+    await act(kevin, 'matchEnded');
+    expect(await lastTap()).not.toBe(earlier);
+  });
+
+  test('is refused without a session under way', async () => {
+    const refused = await act(kevin, 'matchEnded');
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: 'Lance d’abord ta session.' });
+    await act(kevin, 'start');
+    await act(kevin, 'stop');
+    expect((await act(kevin, 'matchEnded')).status).toBe(409);
+  });
+
+  test('is forgotten once the session stops, and a new session starts without one', async () => {
+    await act(kevin, 'start');
+    await act(kevin, 'matchEnded');
+    await act(kevin, 'stop');
+    expect((await activity()).sessionMatchAt).toBeNull();
+    await act(kevin, 'start');
+    expect(await lastTap()).toBeNull();
+    expect((await activity()).sessionMatchAt).toBeNull();
   });
 });

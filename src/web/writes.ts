@@ -152,9 +152,18 @@ export async function settleDrink(body: { action: 'settle' | 'undo'; id: string 
   if (!result.ok) throw Error('Action impossible.');
 }
 
-/** Starts or stops the member's play session; answers the session under way, or null once stopped. */
-export async function playSessionAction(action: 'start' | 'stop'): Promise<PlaySession | null> {
-  const fallback = action === 'start' ? 'Impossible de lancer la session.' : 'Impossible d’arrêter la session.';
+const sessionFailures = {
+  start: 'Impossible de lancer la session.',
+  stop: 'Impossible d’arrêter la session.',
+  matchEnded: 'Impossible de signaler la fin du match.',
+} as const;
+
+/**
+ * Starts or stops the member's play session, or says a match of theirs ended; answers the session under way, or null
+ * once stopped.
+ */
+export async function playSessionAction(action: keyof typeof sessionFailures): Promise<PlaySession | null> {
+  const fallback = sessionFailures[action];
   return (await dataOf(api['play-session'].$post({ json: { action } }), playSessionAnswer, fallback)).session;
 }
 

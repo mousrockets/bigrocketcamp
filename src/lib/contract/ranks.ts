@@ -99,6 +99,8 @@ export const rankActivity = z.looseObject({
   sessionUntil: z.string().nullable(),
   /** The players in session: every account of theirs, duo and solo, is read every two minutes, no one else's. */
   sessionPlayers: z.array(z.string()),
+  /** When a player in session last said a match of theirs just ended: their accounts are read at once. */
+  sessionMatchAt: z.string().nullable(),
 });
 export type RankActivity = Known<z.output<typeof rankActivity>>;
 

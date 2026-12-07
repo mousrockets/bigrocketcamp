@@ -598,6 +598,8 @@ export const playSessions = sqliteTable('play_sessions', {
   /** The duo and solo ratings when it started, to show what the session won or lost. */
   startDuoMmr: integer('start_duo_mmr'),
   startSoloMmr: integer('start_solo_mmr'),
+  /** When the member last said a match of theirs just ended: the rank source reads their accounts at once. */
+  matchEndedAt: text('match_ended_at'),
 });
 
 // Following the board (see src/lib/board.ts)
