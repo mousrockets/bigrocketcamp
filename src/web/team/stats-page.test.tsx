@@ -110,6 +110,48 @@ test('opens on the season under way, in 2v2, on every account', async () => {
   expect(within(goals).getByText('0,50')).toBeInTheDocument();
 });
 
+const recordBoard = boardWith({
+  doublesRanks: [
+    aRank({
+      player: 'alice',
+      mmr: 1182,
+      best: 1200,
+      solo: aSoloRank({ playerId: '|alice-solo|', mmr: 1100, best: 1100 }),
+    }),
+    aRank({ player: 'bob', mmr: 1500, best: 1600 }),
+  ],
+});
+
+test('shows how far each of the member’s accounts is from its own 2v2 record, even without recent matches', async () => {
+  renderInApp(<StatsPage />, { board: recordBoard, path: '/stats' });
+  const progress = await screen.findByRole('region', { name: 'Ton objectif 2v2' });
+  const [solo, duo] = within(progress).getAllByRole('status');
+  expect(solo).toHaveTextContent('Record égalé !');
+  expect(duo).toHaveTextContent('À 18 MMR de ton record (1 200).');
+  expect(within(progress).queryByText(/1 500|1 600/)).toBeNull();
+
+  await pick('Compte', 'Compte solo');
+  expect(within(progress).getByRole('status')).toHaveTextContent('À 18 MMR de ton record');
+  await pick('Mode', '1v1');
+  expect(screen.queryByRole('region', { name: 'Ton objectif 2v2' })).toBeNull();
+});
+
+test('does not use today’s MMR for a past season', async () => {
+  renderInApp(<StatsPage />, { board: recordBoard, path: '/stats?saison=23' });
+  await screen.findByText('Saison 23');
+  expect(screen.queryByRole('region', { name: 'Ton objectif 2v2' })).toBeNull();
+});
+
+test('shows the current MMR when the member’s record is still unknown', async () => {
+  renderInApp(<StatsPage />, {
+    board: boardWith({ doublesRanks: [aRank({ player: 'alice', mmr: 1000 })] }),
+    path: '/stats',
+  });
+  const progress = await screen.findByRole('region', { name: 'Ton objectif 2v2' });
+  expect(within(progress).getByText('1 000')).toBeInTheDocument();
+  expect(within(progress).getByRole('status')).toHaveTextContent('Record encore inconnu.');
+});
+
 test('a key figure shows the member’s own in big, above every player’s bar', async () => {
   renderInApp(<StatsPage />, { board, path: '/stats' });
   // This season Alice leads: 2 goals a match, Bob 0,5.

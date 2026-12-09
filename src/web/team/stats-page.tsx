@@ -32,6 +32,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
+import type { DoublesRank } from '../../lib/contract';
 import { formatNumber } from '../../lib/format';
 import { comparedFigure, type Pro, twinPro } from '../../lib/pros';
 import { seasonAt } from '../../lib/season';
@@ -74,6 +75,7 @@ import {
   tableSections,
   tableStats,
 } from './comparison';
+import { PeakProgressCard } from './peak-progress-card';
 import { ProsSheet, prosSource, targetName } from './pros-sheet';
 import { formatted, gapOf, PlayerName } from './stat-parts';
 import { rankRgb } from './stats';
@@ -172,6 +174,8 @@ export function StatsPage() {
   const onlyDoubles = chosenModes.length === 1 && chosenModes[0] === 'doubles';
   const account: CareerAccount = chosenAccounts.length === 2 ? 'all' : (chosenAccounts[0] ?? 'all');
   const lone = seasonFilter?.size === 1 ? [...seasonFilter][0] : undefined;
+  const memberRank =
+    onlyDoubles && lone === current ? board?.doublesRanks.find((rank) => rank.player === club.me.duoPseudo) : undefined;
   const players = board
     ? comparedPlayers(board, seasonMmr, club.roster, club.me.duoPseudo, new Set(chosenModes), account, seasonFilter)
     : [];
@@ -246,6 +250,7 @@ export function StatsPage() {
             <Skeleton className="h-[300px] rounded-[22px]" />
           </BoardPending>
         )}
+        {memberRank && <PeakProgress rank={memberRank} accounts={chosenAccounts} />}
         {board && !anyMatch && (
           <p className="m-0 -mt-4 text-[15px] text-t2">
             {missing === null ? nothing : `Coche au moins ${missing} pour voir les stats.`}
@@ -288,6 +293,24 @@ export function StatsPage() {
         }
       />
     </TabPage>
+  );
+}
+
+function PeakProgress({ rank, accounts }: { rank: DoublesRank; accounts: readonly Account[] }) {
+  const ratings = accounts.flatMap((account) => {
+    const reading = account === 'duo' ? rank : rank.solo;
+    return reading?.mmr == null ? [] : [{ account, mmr: reading.mmr, best: reading.best }];
+  });
+  if (!ratings.length) return null;
+
+  return (
+    <Section kicker="Ton objectif 2v2" title="Le chemin vers ton record">
+      <div className="grid gap-3 md:grid-cols-2">
+        {ratings.map(({ account, mmr, best }) => (
+          <PeakProgressCard key={account} account={account} mmr={mmr} best={best} />
+        ))}
+      </div>
+    </Section>
   );
 }
 
