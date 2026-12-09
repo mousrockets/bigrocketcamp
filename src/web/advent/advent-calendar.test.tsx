@@ -30,29 +30,49 @@ afterEach(() => {
 test('reveals a card at 80% and files it in the calendar, including after reload', async () => {
   const view = renderInApp(<AdventCalendar open onClose={() => {}} />);
   const scratch = await screen.findByTestId('scratch-surface');
-  vi.spyOn(scratch, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 160, 80));
+  vi.spyOn(scratch, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 160, 200));
+  const poster = screen.getByAltText('Affiche Rocket League du 1 décembre');
+  expect(poster).toHaveAttribute('src', '/api/advent/posters/1');
+  expect(scratch.parentElement).toContainElement(poster);
+  expect(screen.getByRole('button', { name: 'Révéler sans gratter' })).toBeDisabled();
+  fireEvent.load(poster);
+  expect(screen.getByRole('button', { name: /1 décembre · à gratter/ })).toBeEnabled();
   expect(screen.getByRole('button', { name: /^2 décembre · à venir$/ })).toBeDisabled();
 
-  fireEvent.pointerDown(scratch, { pointerId: 1, button: 0, clientX: 5, clientY: 15 });
-  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 15 });
-  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 45 });
-  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 5, clientY: 45 });
+  fireEvent.pointerDown(scratch, { pointerId: 1, button: 0, clientX: 5, clientY: 20 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 20 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 60 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 5, clientY: 60 });
+  expect(scratch.querySelector('[data-scratched="true"]')).toBeInTheDocument();
+  expect(scratch.querySelector('[data-scratched="false"]')).toBeInTheDocument();
   expect(screen.queryByRole('img', { name: /Affiche Rocket League/ })).toBeNull();
 
-  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 5, clientY: 75 });
-  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 75 });
-  fireEvent.pointerUp(scratch, { pointerId: 1, clientX: 155, clientY: 75 });
-  expect(screen.getByRole('img', { name: 'Affiche Rocket League du 1 décembre' })).toHaveAttribute(
-    'src',
-    '/api/advent/posters/1',
-  );
-  fireEvent.load(screen.getByRole('img', { name: 'Affiche Rocket League du 1 décembre' }));
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 5, clientY: 100 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 100 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 140 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 5, clientY: 140 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 5, clientY: 180 });
+  fireEvent.pointerMove(scratch, { pointerId: 1, clientX: 155, clientY: 180 });
+  fireEvent.pointerUp(scratch, { pointerId: 1, clientX: 155, clientY: 180 });
+  expect(screen.getByRole('img', { name: 'Affiche Rocket League du 1 décembre' })).toBe(poster);
   expect(await screen.findByRole('button', { name: /1 décembre · découverte/ })).toBeEnabled();
 
   view.unmount();
   renderInApp(<AdventCalendar open onClose={() => {}} />);
   fireEvent.click(await screen.findByRole('button', { name: /1 décembre · découverte/ }));
   expect(screen.getByRole('button', { name: /Écouter la musique/ })).toBeInTheDocument();
+});
+
+test('lets the member reload an unavailable poster without marking it as discovered', async () => {
+  renderInApp(<AdventCalendar open onClose={() => {}} />);
+  await screen.findByTestId('scratch-surface');
+  const alt = 'Affiche Rocket League du 1 décembre';
+  fireEvent.error(screen.getByAltText(alt));
+  fireEvent.click(screen.getByRole('button', { name: 'Recharger l’affiche' }));
+  fireEvent.load(screen.getByAltText(alt));
+  expect(screen.getByRole('button', { name: /1 décembre · à gratter/ })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Révéler sans gratter' }));
+  expect(await screen.findByRole('button', { name: /1 décembre · découverte/ })).toBeEnabled();
 });
 
 test('keeps the calendar on December 25 and removes it at Paris midnight', async () => {

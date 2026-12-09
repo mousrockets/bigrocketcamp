@@ -7,6 +7,7 @@ import { formatNumber } from '../../lib/format';
 import { useClub } from '../club';
 import { SheetLink } from '../components/sheet-link';
 import { Button, buttonVariants } from '../components/ui/button';
+import { Card } from '../components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog';
 import { useNow } from '../hooks/use-now';
 import { useSounds } from '../hooks/use-sounds';
@@ -212,64 +213,65 @@ function CalendarContent({
 }
 
 function PosterCard({ door, opened, onReveal }: { door: number; opened: boolean; onReveal: () => void }) {
-  const [revealing, setRevealing] = useState(false);
+  const [imageReady, setImageReady] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
-  const [imageAttempt, setImageAttempt] = useState(0);
   const { playing, failed, toggle } = useCarolPlayback(door);
   const [sounds] = useSounds();
 
   return (
-    <ScratchCard
-      door={door}
-      revealed={opened || revealing}
-      revealing={revealing}
-      onReveal={() => {
-        setRevealing(true);
-        if (sounds) void toggle();
-      }}
-    >
+    <Card variant="glass" className="advent-festive p-4 text-center">
+      <p className="label-caps">{formatNumber(door)} décembre</p>
       {imageFailed ? (
         <>
           <p role="status">L’affiche est indisponible pour le moment.</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setImageFailed(false);
-              setImageAttempt((previous) => previous + 1);
-            }}
-          >
+          <Button variant="outline" onClick={() => setImageFailed(false)}>
             Recharger l’affiche
           </Button>
         </>
       ) : (
-        <img
-          key={imageAttempt}
-          src={adventPosterPath(door)}
-          alt={`Affiche Rocket League du ${formatNumber(door)} décembre`}
-          className="mx-auto max-h-[50dvh] w-full rounded-lg object-contain"
-          width={1365}
-          height={2048}
-          onLoad={() => {
-            if (!opened) onReveal();
+        <ScratchCard
+          revealed={opened}
+          ready={imageReady}
+          onReveal={() => {
+            onReveal();
+            if (sounds) void toggle();
           }}
-          onError={() => setImageFailed(true)}
-        />
+        >
+          <img
+            src={adventPosterPath(door)}
+            alt={`Affiche Rocket League du ${formatNumber(door)} décembre`}
+            className="advent-poster-image"
+            width={1365}
+            height={2048}
+            aria-hidden={!opened}
+            draggable={false}
+            onLoad={() => setImageReady(true)}
+            onError={() => {
+              setImageReady(false);
+              setImageFailed(true);
+            }}
+          />
+        </ScratchCard>
       )}
-      <Button type="button" variant="outline" onClick={() => void toggle()}>
-        {playing ? 'Arrêter la musique' : 'Écouter la musique'}
-      </Button>
-      <p className="text-xs text-t3">
-        Musique de Kevin MacLeod ·{' '}
-        <a href="https://incompetech.com/" target="_blank" rel="noreferrer">
-          Incompetech
-        </a>{' '}
-        ·{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
-          CC BY 4.0
-        </a>{' '}
-        · extrait adapté
-      </p>
-      {failed && <p role="status">Le son est indisponible. Réessaie.</p>}
-    </ScratchCard>
+      {opened && (
+        <>
+          <Button type="button" variant="outline" onClick={() => void toggle()}>
+            {playing ? 'Arrêter la musique' : 'Écouter la musique'}
+          </Button>
+          <p className="text-xs text-t3">
+            Musique de Kevin MacLeod ·{' '}
+            <a href="https://incompetech.com/" target="_blank" rel="noreferrer">
+              Incompetech
+            </a>{' '}
+            ·{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+              CC BY 4.0
+            </a>{' '}
+            · extrait adapté
+          </p>
+          {failed && <p role="status">Le son est indisponible. Réessaie.</p>}
+        </>
+      )}
+    </Card>
   );
 }

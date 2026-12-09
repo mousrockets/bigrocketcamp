@@ -1252,18 +1252,7 @@ html:has([data-gate]) body {
 }
 
 .advent-scratch > [data-scratched="false"] {
-  background: color-mix(in srgb, var(--color-t2) 28%, var(--color-gate));
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .advent-reveal {
-    animation: advent-reveal 500ms ease-out both;
-  }
-}
-
-@keyframes advent-reveal {
-  0% { opacity: 0.62; scale: 0.94; }
-  100% { opacity: 1; scale: 1; }
+  background: color-mix(in srgb, var(--color-t1) 18%, var(--color-gate));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1305,4 +1294,21 @@ html:has([data-gate]) body {
   25% { opacity: 1; filter: blur(0); transform: scale(1.4) rotate(5deg); }
   70% { transform: scale(1.25) rotate(-3deg); }
   100% { opacity: 1; filter: blur(0); transform: none; }
+}
+
+/* The campaign artwork starts below the 281 px printed header. */
+.advent-poster-frame {
+  position: relative;
+  width: min(100%, calc(50dvh * 1365 / 1767));
+  aspect-ratio: 1365 / 1767;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.advent-poster-image {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  max-width: none;
 }
