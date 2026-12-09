@@ -1,9 +1,10 @@
 import { cn } from 'cn';
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { formatNumber, plural } from '../../lib/format';
 import { PeriodKicker } from '../components/period-picker';
 import { SegmentedControl } from '../components/segmented-control';
 import { Badge } from '../components/ui/badge';
+import { useMediaQuery } from '../hooks/use-media-query';
 import type { PodiumStep } from './standings';
 
 // The first in the middle and highest, the second on the left, the third on the right; read in rank order.
@@ -13,6 +14,7 @@ const steps = {
   3: { column: 'col-start-3', height: 66 },
 } as const;
 const placeOf = (index: number) => steps[(index + 1) as 1 | 2 | 3];
+type PodiumPlace = { index: number; rank: number; left: number; top: number; height: number };
 
 export type PodiumPeriod = 'week' | 'all-time';
 
@@ -31,6 +33,7 @@ export function WeeklyPodium({
   onPeriodChange,
   picker,
   current,
+  week,
 }: {
   podium: PodiumStep[];
   period: PodiumPeriod;
@@ -39,8 +42,61 @@ export function WeeklyPodium({
   picker: ReactNode;
   /** The week going on, still open to anyone. */
   current: boolean;
+  week: string;
 }) {
   const allTime = period === 'all-time';
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const list = useRef<HTMLOListElement>(null);
+  const layout = useRef<{
+    period: string;
+    places: Map<string, PodiumPlace>;
+  }>(null);
+  const podiumPeriod = allTime ? period : week;
+
+  useLayoutEffect(() => {
+    const previous = layout.current;
+    const places = new Map<string, PodiumPlace>();
+    layout.current = { period: podiumPeriod, places };
+    podium.forEach((step, index) => {
+      const element = list.current?.children[index];
+      if (!(element instanceof HTMLElement)) return;
+      const place = {
+        index,
+        rank: step.rank,
+        left: element.offsetLeft,
+        top: element.offsetTop,
+        height: element.offsetHeight,
+      };
+      places.set(step.name, place);
+      if (still || previous?.period !== podiumPeriod) {
+        element
+          .getAnimations?.()
+          .find((animation) => animation.id === 'podium-move')
+          ?.cancel();
+        return;
+      }
+
+      const before = previous.places.get(step.name);
+      if (!before?.height || !place.height || (before.index === index && before.rank === step.rank)) return;
+      const running = element.getAnimations?.().find((animation) => animation.id === 'podium-move');
+      const style = getComputedStyle(element);
+      const transform = running && style.transform !== 'none' ? new DOMMatrixReadOnly(style.transform) : null;
+      running?.cancel();
+      const x = before.left - place.left + (transform?.m41 ?? 0);
+      const y = before.top - place.top + (transform?.m42 ?? 0);
+      const scale = (before.height / place.height) * (transform?.m22 ?? 1);
+      // Start from the previous on-screen position after React has placed the player at the new rank.
+      const animation = element.animate?.(
+        [
+          { transform: `translate(${x}px, ${y}px) scaleY(${scale})`, zIndex: before.index > index ? 1 : 0 },
+          { transform: 'none', zIndex: before.index > index ? 1 : 0 },
+        ],
+        { duration: 460, easing: style.getPropertyValue('--ease').trim() || 'ease-out' },
+      );
+      if (animation) animation.id = 'podium-move';
+    });
+  }, [podium, podiumPeriod, still]);
+
   return (
     <div className="flex flex-col gap-[18px]">
       <span className="flex flex-col gap-1.5">
@@ -48,7 +104,7 @@ export function WeeklyPodium({
         <h2 className="title-display text-[24px]">Les bras d’or</h2>
       </span>
       <SegmentedControl label="Période du podium" options={periods} value={period} onChange={onPeriodChange} />
-      <ol className="m-0 grid list-none grid-cols-3 items-end gap-2 p-0">
+      <ol ref={list} className="m-0 grid list-none grid-cols-3 items-end gap-2 p-0">
         {[0, 1, 2].map((index) => {
           const step = podium[index];
           return step ? (
@@ -97,7 +153,7 @@ function Step({ step, place }: { step: PodiumStep; place: (typeof steps)[keyof t
   const first = step.rank === 1;
   const height = steps[Math.min(step.rank, 3) as 1 | 2 | 3].height;
   return (
-    <li className={cn('row-start-1 flex min-w-0 flex-col items-center gap-2.5', place.column)}>
+    <li className={cn('relative row-start-1 flex min-w-0 origin-top-left flex-col items-center gap-2.5', place.column)}>
       <span className="flex max-w-full items-center gap-[5px]">
         <b className="truncate font-semibold text-[13px]">{step.name}</b>
         {step.me && <Badge variant="me">TOI</Badge>}
