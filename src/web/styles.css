@@ -1296,18 +1296,18 @@ html:has([data-gate]) body {
   100% { opacity: 1; filter: blur(0); transform: none; }
 }
 
-/* The campaign artwork starts below the 281 px printed header. */
+/* Keep the scene and its caption, between the printed date and footer. */
 .advent-poster-frame {
   position: relative;
-  width: min(100%, calc(50dvh * 1365 / 1767));
-  aspect-ratio: 1365 / 1767;
+  width: min(100%, calc(50dvh * 1365 / 1470));
+  aspect-ratio: 1365 / 1470;
   margin-inline: auto;
   overflow: hidden;
   border-radius: var(--radius);
 }
 .advent-poster-image {
   position: absolute;
-  bottom: 0;
+  bottom: calc(-100% * 128 / 1470);
   width: 100%;
   height: auto;
   max-width: none;
