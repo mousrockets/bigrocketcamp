@@ -101,6 +101,7 @@ export function ChallengesPage() {
               period={period}
               onPeriodChange={showPeriod}
               current={week === thisWeek}
+              week={week}
               picker={<WeekPicker week={week} thisWeek={thisWeek} first={firstWeek(board.exercises) ?? thisWeek} />}
             />
           </section>
