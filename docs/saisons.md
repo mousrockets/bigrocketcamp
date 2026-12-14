@@ -27,4 +27,4 @@ L'app continue de croire à l'ancienne saison : les relevés de la nouvelle sais
 
 ## Le collecteur
 
-La mise à jour de saison du jeu remet le Stats API de Rocket League à ses valeurs d'origine (`PacketSendRate=0`) : le jeu n'envoie plus les tableaux de match. Le collecteur le règle de nouveau à son démarrage. Après une mise à jour du jeu, il faut donc relancer le collecteur, puis le jeu.
+La mise à jour de saison du jeu remet le Stats API de Rocket League à ses valeurs d'origine (`PacketSendRate=0`) : le jeu n'envoie plus les tableaux de match. Le collecteur (depuis sa version 0.8.2) le règle de nouveau à son démarrage et à chaque lancement du jeu. S'il a dû le refaire pendant que le jeu tournait, il affiche « Relance Rocket League » et envoie une notification : il suffit de relancer le jeu une fois. Un collecteur plus ancien ne le refait qu'à son démarrage : il faut alors relancer le collecteur, puis le jeu.
