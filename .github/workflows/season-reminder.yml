@@ -39,5 +39,5 @@ jobs:
           body=$(printf '%s\n\n%s\n\n%s\n' \
             "La saison $number a commencé il y a $((days / 7)) semaines : la saison $next approche." \
             "Dès que Psyonix annonce sa date, ajoute sa ligne à \`seasonStarts\` dans \`src/lib/season.ts\` : l'app passera seule à la saison $next à l'heure dite. La marche à suivre est dans [docs/saisons.md]($docs)." \
-            "Le jour de la mise à jour du jeu, relance aussi le collecteur, puis le jeu : la mise à jour remet le réglage du jeu à zéro.")
+            "Le jour de la mise à jour du jeu, le collecteur refait le réglage du jeu au premier lancement et demande de relancer le jeu une fois.")
           gh issue create --title "$title" --body "$body"
