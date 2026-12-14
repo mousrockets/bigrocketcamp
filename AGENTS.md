@@ -124,6 +124,12 @@ Une seule façon de faire chaque chose. Si tu ne trouves pas laquelle, cherche u
 - La navigation passe par TanStack Router (`src/web/router.tsx`) : chaque page a sa route, chaque lien est un `Link`.
 - Les jours du club sont ceux de Paris : `src/lib/days.ts`.
 
+### Saisons
+
+- Rocket League change de saison compétitive tous les trois mois environ, et l'app compte peaks, défi et stats saison par saison. La date de lancement de chaque saison vit dans `seasonStarts` (`src/lib/season.ts`) ; la saison en cours et tout le reste en découlent. Jamais de numéro de saison en dur ailleurs.
+- Dès que Psyonix annonce la prochaine saison, ajoute sa ligne, en suivant `docs/saisons.md`. Une issue « Saison N de Rocket League : inscrire sa date » s'ouvre seule dix semaines après le début de la saison en cours, tant qu'elle manque.
+- Une donnée gardée pour la saison en cours seulement disparaît au changement de saison : ce qu'une saison passée doit encore montrer se garde par saison (exemple : `season_start_bests`).
+
 ### Base
 
 - Requêtes avec Drizzle. Le SQL brut n'est permis que là où Drizzle ne sait pas l'exprimer, avec un commentaire qui dit pourquoi.

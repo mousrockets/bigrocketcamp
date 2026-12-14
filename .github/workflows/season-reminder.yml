@@ -1,0 +1,43 @@
+# Reminds the club to list the next Rocket League season (docs/saisons.md). Every Monday, once the last season listed
+# in src/lib/season.ts began ten weeks ago or more (seasons last about three months), it opens an issue, unless one is
+# already open. A season listed ahead of its launch starts in the future: no reminder until ten weeks after it.
+name: Season reminder
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(grep -oE "number: [0-9]+, start: '[^']+'" src/lib/season.ts | tail -n 1)
+          number=$(printf '%s' "$last" | grep -oE '[0-9]+' | head -n 1)
+          start=$(printf '%s' "$last" | grep -oE "'[^']+'" | tr -d "'")
+          if [ -z "$number" ] || [ -z "$start" ]; then
+            echo "::error::No season found in src/lib/season.ts"
+            exit 1
+          fi
+          days=$(( ($(date -u +%s) - $(date -u -d "$start" +%s)) / 86400 ))
+          echo "Season $number began $days days ago."
+          [ "$days" -ge 70 ] || exit 0
+          next=$((number + 1))
+          title="Saison $next de Rocket League : inscrire sa date"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json title --jq "map(select(.title == \"$title\")) | length")
+          [ "$open" = 0 ] || exit 0
+          docs="$GITHUB_SERVER_URL/$GH_REPO/blob/main/docs/saisons.md"
+          body=$(printf '%s\n\n%s\n\n%s\n' \
+            "La saison $number a commencé il y a $((days / 7)) semaines : la saison $next approche." \
+            "Dès que Psyonix annonce sa date, ajoute sa ligne à \`seasonStarts\` dans \`src/lib/season.ts\` : l'app passera seule à la saison $next à l'heure dite. La marche à suivre est dans [docs/saisons.md]($docs)." \
+            "Le jour de la mise à jour du jeu, relance aussi le collecteur, puis le jeu : la mise à jour remet le réglage du jeu à zéro.")
+          gh issue create --title "$title" --body "$body"
