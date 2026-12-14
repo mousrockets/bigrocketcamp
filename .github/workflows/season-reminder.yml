@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          last=$(grep -oE "number: [0-9]+, start: '[^']+'" src/lib/season.ts | tail -n 1)
+          last=$(grep -oE "number: [0-9]+, start: '[^']+'" src/lib/season.ts | tail -n 1 || true)
           number=$(printf '%s' "$last" | grep -oE '[0-9]+' | head -n 1)
           start=$(printf '%s' "$last" | grep -oE "'[^']+'" | tr -d "'")
           if [ -z "$number" ] || [ -z "$start" ]; then
