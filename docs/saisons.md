@@ -14,6 +14,8 @@ Une seule source : la liste `seasonStarts` de `src/lib/season.ts`, une ligne par
 
 ## À chaque nouvelle saison
 
+Le rappel : chaque lundi, `.github/workflows/season-reminder.yml` ouvre l'issue « Saison N de Rocket League : inscrire sa date » quand la dernière saison inscrite a commencé il y a dix semaines ou plus, sauf si elle est déjà ouverte. On peut aussi le lancer à la main (Actions → Season reminder → Run workflow).
+
 1. Dès que Psyonix annonce la date (teaser, actualité du jeu, notes de patch), ajouter la ligne de la saison à `seasonStarts`, avec la source et la date de vérification dans le commentaire. Une ligne ajoutée à l'avance prend effet à l'heure dite, sans autre déploiement.
 2. L'heure : Psyonix lance chaque saison à 9 h, heure du Pacifique. C'est 16:00 UTC quand la Californie est à l'heure d'été (de mars à début novembre), 17:00 UTC sinon. Si une heure officielle est publiée, elle l'emporte.
 3. Une heure corrigée après coup : l'historique et le défi suivent, ils relisent la liste à chaque calcul. Les peaks de saison déjà enregistrés en base ne se recalculent pas.
