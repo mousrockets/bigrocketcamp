@@ -13,10 +13,14 @@ const database = 'bigrocketcamp';
 const workDirectory = join('.wrangler', 'database-copy');
 
 function wrangler(args: string[], options: { quiet?: boolean } = {}): string {
-  return execFileSync('npx', ['wrangler', ...args, '--config', 'wrangler.jsonc'], {
-    encoding: 'utf8',
-    stdio: options.quiet ? ['ignore', 'pipe', 'inherit'] : 'inherit',
-  });
+  return execFileSync(
+    process.execPath,
+    [join('node_modules', 'wrangler', 'bin', 'wrangler.js'), ...args, '--config', 'wrangler.jsonc'],
+    {
+      encoding: 'utf8',
+      stdio: options.quiet ? ['ignore', 'pipe', 'inherit'] : 'inherit',
+    },
+  );
 }
 
 function localObjects(): SchemaObject[] {
