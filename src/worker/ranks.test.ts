@@ -41,6 +41,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM player_ranks'),
     env.DB.prepare('DELETE FROM solo_mmr_entries'),
     env.DB.prepare('DELETE FROM solo_ranks'),
+    env.DB.prepare('DELETE FROM season_start_bests'),
     env.DB.prepare('DELETE FROM player_identities'),
     env.DB.prepare('DELETE FROM player_identity_aliases'),
     // Zen was asked for today: the club's accounts alone, unless a test says otherwise.
@@ -152,17 +153,17 @@ describe('the duo season peak', () => {
     await post([{ ...rank(1180), tier: 16, division: 2, observedAt: new Date(Date.now() - 2000).toISOString() }]);
     await post([{ ...rank(1250), tier: 17, division: 1, observedAt: highest }]);
     await post([{ ...rank(1230), tier: 16, division: 4 }]);
-    expect(await peak()).toEqual({ season: currentSeason.number, mmr: 1250, tier: 17, division: 1, at: highest });
+    expect(await peak()).toEqual({ season: currentSeason(), mmr: 1250, tier: 17, division: 1, at: highest });
     expect(await env.DB.prepare("SELECT mmr FROM player_ranks WHERE player = 'bob'").first('mmr')).toBe(1230);
   });
 
   test('starts over with the first reading of a new season', async () => {
     await post([rank(1400)]);
     await env.DB.prepare("UPDATE player_ranks SET season = ? WHERE player = 'bob'")
-      .bind(currentSeason.number - 1)
+      .bind(currentSeason() - 1)
       .run();
     await post([{ ...rank(1100), tier: 14, division: 1 }]);
-    expect(await peak()).toMatchObject({ season: currentSeason.number, mmr: 1100, tier: 14, division: 1 });
+    expect(await peak()).toMatchObject({ season: currentSeason(), mmr: 1100, tier: 14, division: 1 });
   });
 });
 
@@ -175,7 +176,7 @@ describe('the duo best rating', () => {
   test('starts with the first reading, stays across seasons and never goes down', async () => {
     await post([{ ...rank(1400), tier: 18, division: 4 }]);
     await env.DB.prepare("UPDATE player_ranks SET season = ? WHERE player = 'bob'")
-      .bind(currentSeason.number - 1)
+      .bind(currentSeason() - 1)
       .run();
     await post([{ ...rank(1100), tier: 14, division: 1 }]);
     expect(await best()).toEqual({
@@ -202,12 +203,34 @@ describe('the duo best rating', () => {
     const bestBeforeSeason = async () => (await readDoublesRanks(env.DB, ['bob']))[0]?.seasonStartBest;
     await post([{ ...rank(1400), tier: 18, division: 4 }]);
     await env.DB.prepare('UPDATE player_ranks SET season_start_season = ?, season = ? WHERE player = ?')
-      .bind(currentSeason.number - 1, currentSeason.number - 1, 'bob')
+      .bind(currentSeason() - 1, currentSeason() - 1, 'bob')
       .run();
     await post([{ ...rank(1300), tier: 17, division: 2 }]);
     expect(await bestBeforeSeason()).toEqual({ mmr: 1400, label: 'Champion III · Division IV', tier: 18 });
     await post([{ ...rank(1580), tier: 20, division: 1 }]);
     expect(await bestBeforeSeason()).toEqual({ mmr: 1400, label: 'Champion III · Division IV', tier: 18 });
+  });
+
+  test('keeps its best from before each season apart, so a past season still has its own', async () => {
+    const kept = () =>
+      env.DB.prepare(
+        "SELECT season, mmr, tier, division FROM season_start_bests WHERE player = 'bob' AND account = 'duo' ORDER BY season",
+      ).all();
+    await env.DB.prepare(
+      "INSERT INTO season_start_bests (player, account, season, mmr, tier, division) VALUES ('bob', 'duo', ?, 1200, 15, 1)",
+    )
+      .bind(currentSeason() - 1)
+      .run();
+    await post([{ ...rank(1400), tier: 18, division: 4 }]);
+    await env.DB.prepare('UPDATE player_ranks SET season_start_season = ?, season = ? WHERE player = ?')
+      .bind(currentSeason() - 1, currentSeason() - 1, 'bob')
+      .run();
+    await post([{ ...rank(1300), tier: 17, division: 2 }]);
+    await post([{ ...rank(1580), tier: 20, division: 1 }]);
+    expect((await kept()).results).toEqual([
+      { season: currentSeason() - 1, mmr: 1200, tier: 15, division: 1 },
+      { season: currentSeason(), mmr: 1400, tier: 18, division: 4 },
+    ]);
   });
 });
 
@@ -372,7 +395,7 @@ describe('the solo accounts', () => {
     await soloPseudo('Bob Solo');
     await post([rank(1500), solo(1320)]);
     await env.DB.prepare("UPDATE solo_ranks SET season = ? WHERE player = 'bob'")
-      .bind(currentSeason.number - 1)
+      .bind(currentSeason() - 1)
       .run();
     await post([solo(1200)]);
     expect(await soloRank()).toMatchObject({ peak: 1200 });
@@ -385,7 +408,7 @@ describe('the solo accounts', () => {
     await post([solo(1320)]);
     expect(await best()).toBe(1320);
     await env.DB.prepare("UPDATE solo_ranks SET best_mmr = 1560, season = ? WHERE player = 'bob'")
-      .bind(currentSeason.number - 1)
+      .bind(currentSeason() - 1)
       .run();
     await post([solo(1400)]);
     expect(await best()).toBe(1560);
@@ -419,7 +442,7 @@ describe('the solo accounts', () => {
       `UPDATE solo_ranks SET best_mmr = 1500, best_tier = NULL, best_division = NULL,
         season_start_season = ?, season = ? WHERE player = 'bob'`,
     )
-      .bind(currentSeason.number - 1, currentSeason.number - 1)
+      .bind(currentSeason() - 1, currentSeason() - 1)
       .run();
     expect(await bestBeforeSeason()).toEqual({ mmr: 1500, label: '', tier: null });
     await post([solo(1400, { tier: 18, division: 1 })]);

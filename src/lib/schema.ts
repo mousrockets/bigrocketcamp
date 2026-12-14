@@ -443,6 +443,25 @@ const seasonStartBest = {
   seasonStartBestDivision: integer('season_start_best_division'),
 };
 
+/**
+ * The best rating of each account as it stood when a season began, one line per season, written at the account's first
+ * reading of it: the season's challenge measures against it once the season is over, when the rank tables have moved
+ * on. `account` is `duo` or `solo`; a solo account's lines leave with it.
+ */
+export const seasonStartBests = sqliteTable(
+  'season_start_bests',
+  {
+    player: text('player').notNull(),
+    account: text('account').notNull(),
+    season: integer('season').notNull(),
+    mmr: integer('mmr').notNull(),
+    /** The rank and division that came with it; null for a best set by hand. */
+    tier: integer('tier'),
+    division: integer('division'),
+  },
+  (table) => [primaryKey({ columns: [table.player, table.account, table.season] })],
+);
+
 /** The ranked 2v2 rank on each player's card. */
 export const playerRanks = sqliteTable('player_ranks', {
   player: text('player').primaryKey(),

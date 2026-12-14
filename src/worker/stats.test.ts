@@ -52,6 +52,7 @@ test('answers a member each club player’s season and the game’s words for it
         first: 1200,
         last: 1260,
         peak: { mmr: 1260, label: expect.stringContaining('Champion III'), tier: 18 },
+        startBest: null,
       },
     ],
     statfeedLabels: { Save: 'Arrêt' },

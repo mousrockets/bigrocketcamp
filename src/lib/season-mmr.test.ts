@@ -3,12 +3,15 @@ import { beforeEach, expect, test } from 'vitest';
 import { roster } from './club-fixture';
 import { readSeasonMmr } from './season-mmr';
 
-// Each account's MMR over each season: S23 from 10 June, S24 from 23 September 2026 at 16:00 UTC.
+// Each account’s MMR over each season: S23 from 10 June, S24 from 23 September 2026 at 16:00 UTC, S25 from 14 December
+// at 17:00 UTC.
 
 const [first = '', second = ''] = roster;
 
 beforeEach(async () => {
-  await env.DB.batch(['mmr_entries', 'solo_mmr_entries'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  await env.DB.batch(
+    ['mmr_entries', 'solo_mmr_entries', 'season_start_bests'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
+  );
 });
 
 const duo = (id: string, player: string, mmr: number, at: string, tier: number | null = null) =>
@@ -61,4 +64,33 @@ test('reads each season’s first, last and highest rating, a reading going to t
     [first, 'duo', 23, 1100, 1180, 1250],
   ]);
   expect(seasons[0]?.peak).toMatchObject({ tier: 18, label: expect.stringContaining('Champion') });
+});
+
+test('a reading after the launch of season 25, in winter time, goes to it', async () => {
+  await env.DB.batch([
+    duo('a', first, 1300, '2026-12-14T16:59:59.000Z'),
+    duo('b', first, 1200, '2026-12-14T17:00:00.000Z'),
+  ]);
+  const seasons = await readSeasonMmr(env.DB, roster);
+  expect(seasons.map(({ season, peak }) => [season, peak.mmr])).toEqual([
+    [25, 1200],
+    [24, 1300],
+  ]);
+});
+
+test('each season of an account comes with the best it had when that season began, when the API kept it', async () => {
+  await env.DB.batch([
+    duo('a', first, 1250, '2026-11-01T20:00:00.000Z'),
+    duo('b', first, 1200, '2026-12-15T20:00:00.000Z'),
+    solo('c', 1400, '2026-11-03T20:00:00.000Z'),
+    env.DB.prepare(
+      "INSERT INTO season_start_bests (player, account, season, mmr, tier, division) VALUES (?, 'solo', 24, 1450, 18, 2), (?, 'duo', 25, 1500, NULL, NULL)",
+    ).bind(first, first),
+  ]);
+  const seasons = await readSeasonMmr(env.DB, roster);
+  expect(seasons.map(({ account, season, startBest }) => [account, season, startBest])).toEqual([
+    ['duo', 25, { mmr: 1500, label: '', tier: null }],
+    ['duo', 24, null],
+    ['solo', 24, { mmr: 1450, label: 'Champion III · Division II', tier: 18 }],
+  ]);
 });

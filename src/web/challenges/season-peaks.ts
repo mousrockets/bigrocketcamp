@@ -19,8 +19,9 @@ export interface PeakGap {
 }
 
 /**
- * A solo account's peak all time before a season: for the season under way, the best the account had when it began,
- * kept by the API; for a past one, the highest peak of the seasons before it that the app read.
+ * A solo account's peak all time before a season: the best the account had when it began, kept by the API for each
+ * season; failing that, for the season under way, the best as it stands, and for a past one, the highest peak of the
+ * seasons before it that the app read.
  */
 export function peakGapOf(board: Board, seasonMmr: readonly SeasonMmr[], name: string, season: number): PeakGap | null {
   const own = seasonMmr.filter((line) => line.player === name && line.account === 'solo');
@@ -30,7 +31,7 @@ export function peakGapOf(board: Board, seasonMmr: readonly SeasonMmr[], name: s
   const earlier = own
     .filter((other) => other.season < season)
     .reduce<SeasonMmr | null>((best, other) => (!best || other.peak.mmr > best.peak.mmr ? other : best), null);
-  const before = season === currentSeason.number ? (kept ?? null) : (earlier?.peak ?? null);
+  const before = line.startBest ?? (season === currentSeason() ? (kept ?? null) : (earlier?.peak ?? null));
   const peak = line.peak.mmr;
   return {
     peak,

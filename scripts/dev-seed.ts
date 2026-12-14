@@ -744,7 +744,7 @@ function inserts(table: string, rows: Table, onConflict = 'ON CONFLICT DO NOTHIN
 }
 
 /** Ranks shown on the cards: each account's latest reading, its season peak and its all-time best. */
-function rankRows(tables: Tables, now: number): { duo: Table; solo: Table } {
+function rankRows(tables: Tables, now: number): { duo: Table; solo: Table; starts: Table } {
   const latest = (rows: Table, player: string) => rows.filter((row) => row.player === player).at(-1);
   const peak = (rows: Table, player: string) =>
     rows
@@ -754,15 +754,21 @@ function rankRows(tables: Tables, now: number): { duo: Table; solo: Table } {
         undefined,
       );
   const fetchedAt = iso(now - 120_000);
+  const season = currentSeason(now);
   const card = (rows: Table, player: string, matchesBefore: number, best: number) => {
     const last = latest(rows, player);
     const top = peak(rows, player);
     if (!last || !top) return [];
+    // The season peak counts this season's readings only: right after a launch, there may be none yet.
+    const seasonTop = peak(
+      rows.filter((row) => seasonAt(String(row.recorded_at)) === season),
+      player,
+    );
     const bestMmr = Math.max(best, Number(top.mmr));
     const bestRank = rankOf(bestMmr);
     // What the rank source kept at the season's first reading: the best before it, whatever the season does since.
     const seasonStartBest = rows
-      .filter((row) => row.player === player && seasonAt(String(row.recorded_at)) !== currentSeason.number)
+      .filter((row) => row.player === player && seasonAt(String(row.recorded_at)) !== season)
       .reduce((highest, row) => Math.max(highest, Number(row.mmr)), best);
     const seasonStartRank = rankOf(seasonStartBest);
     return [
@@ -775,22 +781,39 @@ function rankRows(tables: Tables, now: number): { duo: Table; solo: Table } {
         placement_matches: null,
         fetched_at: fetchedAt,
         status: 'ready',
-        season: currentSeason.number,
-        peak_mmr: top.mmr,
-        peak_tier: top.tier,
-        peak_division: top.division,
-        peak_at: top.recorded_at,
+        season,
+        peak_mmr: seasonTop?.mmr ?? null,
+        peak_tier: seasonTop?.tier ?? null,
+        peak_division: seasonTop?.division ?? null,
+        peak_at: seasonTop?.recorded_at ?? null,
         best_mmr: bestMmr,
         best_tier: bestRank.tier,
         best_division: bestRank.division,
-        season_start_season: currentSeason.number,
+        season_start_season: season,
         season_start_best_mmr: seasonStartBest,
         season_start_best_tier: seasonStartRank.tier,
         season_start_best_division: seasonStartRank.division,
       },
     ];
   };
+  // What the rank source kept apart at each season's first reading: the best before that season.
+  const starts = (rows: Table, player: string, account: 'duo' | 'solo', best: number) => {
+    const own = rows.filter((row) => row.player === player);
+    const seasons = new Set(own.map((row) => seasonAt(String(row.recorded_at))));
+    return [...seasons]
+      .filter((number) => number !== null)
+      .map((number) => {
+        const mmr = own
+          .filter((row) => (seasonAt(String(row.recorded_at)) ?? 0) < number)
+          .reduce((highest, row) => Math.max(highest, Number(row.mmr)), best);
+        return { player, account, season: number, mmr, ...rankOf(mmr) };
+      });
+  };
   return {
+    starts: seedMembers.flatMap((member) => [
+      ...starts(tables.mmr_entries, member.slot, 'duo', member.bestMmr),
+      ...(member.solo ? starts(tables.solo_mmr_entries, member.slot, 'solo', member.solo.mmr + 40) : []),
+    ]),
     duo: seedMembers.flatMap((member) =>
       card(tables.mmr_entries, member.slot, member.matchesBefore, member.bestMmr).map((row) => ({
         ...row,
@@ -844,6 +867,7 @@ export async function devSeed(now: number = Date.now()): Promise<string[]> {
     ...inserts('solo_mmr_entries', tables.solo_mmr_entries),
     ...inserts('player_ranks', ranks.duo, newer('player_ranks', ranks.duo)),
     ...inserts('solo_ranks', ranks.solo, newer('solo_ranks', ranks.solo)),
+    ...inserts('season_start_bests', ranks.starts),
     ...inserts('monthly_mmr_results', tables.monthly_mmr_results),
     ...inserts('drink_debts', tables.drink_debts),
   ];

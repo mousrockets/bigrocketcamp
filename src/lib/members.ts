@@ -16,6 +16,7 @@ import {
   prototypeResults,
   pushSubscriptions,
   resultObservations,
+  seasonStartBests,
   sessions,
   signInCodes,
   soloMmrEntries,
@@ -155,7 +156,13 @@ export async function saveOwnProfile(
       })
       .where(eq(members.id, memberId));
     if (soloAccountChanged && current.duoPseudo !== null) {
-      await query.batch([update, query.delete(soloRanks).where(eq(soloRanks.player, current.duoPseudo))]);
+      await query.batch([
+        update,
+        query.delete(soloRanks).where(eq(soloRanks.player, current.duoPseudo)),
+        query
+          .delete(seasonStartBests)
+          .where(and(eq(seasonStartBests.player, current.duoPseudo), eq(seasonStartBests.account, 'solo'))),
+      ]);
     } else {
       await update;
     }
@@ -198,6 +205,7 @@ async function forgetMember(db: Database, memberId: string) {
   await query.batch([
     query.delete(soloRanks).where(eq(soloRanks.player, slot)),
     query.delete(soloMmrEntries).where(eq(soloMmrEntries.player, slot)),
+    query.delete(seasonStartBests).where(and(eq(seasonStartBests.player, slot), eq(seasonStartBests.account, 'solo'))),
     query.delete(sessions).where(eq(sessions.memberId, memberId)),
     query.delete(soundDraws).where(eq(soundDraws.memberId, memberId)),
     query.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, memberId)),
