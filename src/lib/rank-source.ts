@@ -12,6 +12,7 @@ import {
   playerIdentities,
   playerIdentityAliases,
   playerRanks,
+  seasonStartBests,
   soloMmrEntries,
   soloRanks,
 } from './schema';
@@ -181,11 +182,16 @@ async function entryId(rank: ObservedRank): Promise<string> {
  * The season peak is the highest rating read this season, with the rank it came with: the game gives none.
  * The first reading of a new season starts it over.
  */
-const peakWrite = (query: Orm, table: typeof playerRanks | typeof soloRanks, rank: ObservedRank) =>
+const peakWrite = (
+  query: Orm,
+  table: typeof playerRanks | typeof soloRanks,
+  rank: ObservedRank,
+  season = currentSeason(),
+) =>
   query
     .update(table)
     .set({
-      season: currentSeason.number,
+      season,
       peakMmr: rank.mmr,
       peakTier: rank.tier,
       peakDivision: rank.division,
@@ -194,7 +200,7 @@ const peakWrite = (query: Orm, table: typeof playerRanks | typeof soloRanks, ran
     .where(
       and(
         eq(table.player, rank.player),
-        or(sql`${table.season} IS NOT ${currentSeason.number}`, isNull(table.peakMmr), lt(table.peakMmr, rank.mmr)),
+        or(sql`${table.season} IS NOT ${season}`, isNull(table.peakMmr), lt(table.peakMmr, rank.mmr)),
       ),
     );
 
@@ -202,11 +208,16 @@ const peakWrite = (query: Orm, table: typeof playerRanks | typeof soloRanks, ran
  * At an account's first reading of a season, its best as it stands: the peak all time before that season. Written
  * before the reading may raise the best.
  */
-const seasonStartWrite = (query: Orm, table: typeof playerRanks | typeof soloRanks, rank: ObservedRank) =>
+const seasonStartWrite = (
+  query: Orm,
+  table: typeof playerRanks | typeof soloRanks,
+  rank: ObservedRank,
+  season = currentSeason(),
+) =>
   query
     .update(table)
     .set({
-      seasonStartSeason: currentSeason.number,
+      seasonStartSeason: season,
       seasonStartBestMmr: sql`${table.bestMmr}`,
       seasonStartBestTier: sql`${table.bestTier}`,
       seasonStartBestDivision: sql`${table.bestDivision}`,
@@ -215,9 +226,33 @@ const seasonStartWrite = (query: Orm, table: typeof playerRanks | typeof soloRan
       and(
         eq(table.player, rank.player),
         eq(table.playerId, rank.playerId),
-        sql`${table.seasonStartSeason} IS NOT ${currentSeason.number}`,
+        sql`${table.seasonStartSeason} IS NOT ${season}`,
       ),
     );
+
+/**
+ * Keeps the best before the season apart, once per season, after seasonStartWrite: the rank tables hold only the
+ * season under way, and a past season's challenge still measures against it.
+ */
+const seasonStartKeep = (query: Orm, table: typeof playerRanks | typeof soloRanks, rank: ObservedRank) =>
+  query
+    .insert(seasonStartBests)
+    .select(
+      query
+        .select({
+          player: table.player,
+          account: sql<string>`${rank.kind}`.as('account'),
+          season: sql<number>`${table.seasonStartSeason}`.as('season'),
+          mmr: sql<number>`${table.seasonStartBestMmr}`.as('mmr'),
+          tier: table.seasonStartBestTier,
+          division: table.seasonStartBestDivision,
+        })
+        .from(table)
+        .where(
+          and(eq(table.player, rank.player), isNotNull(table.seasonStartSeason), isNotNull(table.seasonStartBestMmr)),
+        ),
+    )
+    .onConflictDoNothing();
 
 /** The best rating only rises, whatever the season, and keeps the rank it came with. */
 const bestWrite = (query: Orm, table: typeof playerRanks | typeof soloRanks, rank: ObservedRank) =>
@@ -313,6 +348,7 @@ async function duoWrites(query: Orm, rank: ObservedRank): Promise<Writes> {
   writes.push(
     peakWrite(query, playerRanks, rank),
     seasonStartWrite(query, playerRanks, rank),
+    seasonStartKeep(query, playerRanks, rank),
     bestWrite(query, playerRanks, rank),
   );
   return { writes, changed };
@@ -410,6 +446,7 @@ async function soloWrites(query: Orm, rank: ObservedRank, target: SoloTarget): P
       }),
     peakWrite(query, soloRanks, rank),
     seasonStartWrite(query, soloRanks, rank),
+    seasonStartKeep(query, soloRanks, rank),
     bestWrite(query, soloRanks, rank),
   );
   return { writes, changed };

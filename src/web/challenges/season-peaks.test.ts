@@ -1,20 +1,26 @@
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SeasonMmr } from '../../lib/contract';
 import { aRank, aSoloRank, boardWith } from '../test-utils';
 import { challengeSeasons, peakGapOf, seasonPeaks } from './season-peaks';
 
 // The season's challenge: each solo account's peak of the season against its peak all time before it. S24 is under way.
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-07T21:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
+
 const peak = (mmr: number, tier: number) => ({ mmr, label: 'Champion I · Division II', tier });
 
 const seasons: SeasonMmr[] = [
-  { player: 'alice', account: 'solo', season: 24, first: 1000, last: 980, peak: peak(1040, 15) },
-  { player: 'alice', account: 'solo', season: 23, first: 1000, last: 1090, peak: peak(1120, 15) },
-  { player: 'alice', account: 'solo', season: 22, first: 900, last: 950, peak: peak(1000, 14) },
+  { player: 'alice', account: 'solo', season: 24, first: 1000, last: 980, peak: peak(1040, 15), startBest: null },
+  { player: 'alice', account: 'solo', season: 23, first: 1000, last: 1090, peak: peak(1120, 15), startBest: null },
+  { player: 'alice', account: 'solo', season: 22, first: 900, last: 950, peak: peak(1000, 14), startBest: null },
   // A duo rating takes no part in the challenge.
-  { player: 'alice', account: 'duo', season: 24, first: 1100, last: 1180, peak: peak(1250, 16) },
-  { player: 'bob', account: 'solo', season: 24, first: 1300, last: 1290, peak: peak(1330, 17) },
-  { player: 'charlie', account: 'solo', season: 24, first: 900, last: 950, peak: peak(1000, 12) },
+  { player: 'alice', account: 'duo', season: 24, first: 1100, last: 1180, peak: peak(1250, 16), startBest: null },
+  { player: 'bob', account: 'solo', season: 24, first: 1300, last: 1290, peak: peak(1330, 17), startBest: null },
+  { player: 'charlie', account: 'solo', season: 24, first: 900, last: 950, peak: peak(1000, 12), startBest: null },
 ];
 
 const board = boardWith({
@@ -61,4 +67,17 @@ test('stands the solo accounts that beat their peak all time by the most first, 
 test('offers the season under way, and every season a solo peak was read in, the newest first', () => {
   expect(challengeSeasons(seasons, ['alice', 'bob'], 24)).toEqual([24, 23, 22]);
   expect(challengeSeasons([], ['alice'], 24)).toEqual([24]);
+});
+
+test('once the next season begins, a past season measures against the best its account had when it began', () => {
+  // Season 25 is under way: season 24 is past, and kept Bob's best before it, 1 300, with its rank.
+  vi.setSystemTime(new Date('2026-12-20T21:00:00Z'));
+  const kept = { mmr: 1300, label: 'Champion II · Division III', tier: 17 };
+  const past = seasons.map((line) =>
+    line.player === 'bob' && line.season === 24 ? { ...line, startBest: kept } : line,
+  );
+  const found = peakGapOf(board, past, 'bob', 24);
+  expect(found && [found.peak, found.allTime, found.allTimeTier, found.gap]).toEqual([1330, 1300, 17, 30]);
+  // Without a best kept, the seasons before it the app read: 1 120 in season 23.
+  expect(peakGapOf(board, past, 'alice', 24)?.allTime).toBe(1120);
 });

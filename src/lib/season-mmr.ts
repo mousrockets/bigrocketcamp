@@ -1,8 +1,11 @@
+import { inArray } from 'drizzle-orm';
 import type { Roster } from './club';
 import type { SeasonMmr } from './contract';
 import type { Database } from './db';
 import { doublesRankLabel } from './doubles-ranks';
 import type { MmrAccount } from './mmr-ledger';
+import { orm } from './orm';
+import { seasonStartBests } from './schema';
 import { seasonStarts } from './season';
 
 // Each account's MMR over each season, from the rank source's history: its first and last reading of the season,
@@ -53,7 +56,20 @@ const query = ledgers
   .join(' UNION ALL ');
 
 export async function readSeasonMmr(db: Database, roster: Roster): Promise<SeasonMmr[]> {
-  const { results } = await db.prepare(query).bind(JSON.stringify(roster)).all<Row>();
+  const [{ results }, kept] = await Promise.all([
+    db.prepare(query).bind(JSON.stringify(roster)).all<Row>(),
+    orm(db)
+      .select()
+      .from(seasonStartBests)
+      .where(inArray(seasonStartBests.player, [...roster])),
+  ]);
+  const startBestOf = (player: string, account: string, season: number) => {
+    const best = kept.find((line) => line.player === player && line.account === account && line.season === season);
+    if (!best) return null;
+    // A best set by hand has no rank of its own.
+    const label = best.tier === null ? '' : doublesRankLabel({ tier: best.tier, division: best.division });
+    return { mmr: best.mmr, label, tier: best.tier };
+  };
   return results
     .map(({ account, player, season, first, last, mmr, tier, division }) => ({
       player,
@@ -66,6 +82,7 @@ export async function readSeasonMmr(db: Database, roster: Roster): Promise<Seaso
         label: tier === null ? 'Rang non renseigné' : doublesRankLabel({ tier, division }),
         tier,
       },
+      startBest: startBestOf(player, account, season),
     }))
     .sort((a, b) => b.season - a.season || a.player.localeCompare(b.player) || a.account.localeCompare(b.account));
 }

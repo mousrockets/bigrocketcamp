@@ -43,10 +43,10 @@ test('each card shows the season peak, and the solo account its profile names, a
     env.DB.prepare('UPDATE members SET solo_pseudo = NULL'),
     env.DB.prepare(
       'INSERT INTO player_ranks (player,player_id,mmr,tier,division,fetched_at,last_attempt,status,season,peak_mmr,peak_tier,peak_division) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-    ).bind(second, 'Epic|synthetic|0', 1200, 17, 2, now, now, 'ready', currentSeason.number, 1310, 19, 1),
+    ).bind(second, 'Epic|synthetic|0', 1200, 17, 2, now, now, 'ready', currentSeason(), 1310, 19, 1),
     env.DB.prepare(
       "INSERT INTO solo_ranks (player,player_id,mmr,tier,division,matches_played,fetched_at,status,season,peak_mmr,peak_tier,peak_division) VALUES (?,?,1330,19,2,40,?,'ready',?,1330,19,2)",
-    ).bind(second, `Epic|${'d'.repeat(32)}|0`, now, currentSeason.number - 1),
+    ).bind(second, `Epic|${'d'.repeat(32)}|0`, now, currentSeason() - 1),
   ]);
   await joinTestClub(env.DB);
   await env.DB.prepare('UPDATE members SET solo_pseudo = ? WHERE duo_pseudo IN (?, ?)')

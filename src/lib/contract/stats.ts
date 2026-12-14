@@ -14,6 +14,11 @@ export const seasonMmr = z.looseObject({
   first: z.number(),
   last: z.number(),
   peak: seasonPeak,
+  /**
+   * The account's best when the season began, its peak all time before it, as kept at its first reading of the
+   * season; null when unknown, or from an API older than it.
+   */
+  startBest: seasonPeak.nullable().catch(null),
 });
 export type SeasonMmr = Known<z.output<typeof seasonMmr>>;
 

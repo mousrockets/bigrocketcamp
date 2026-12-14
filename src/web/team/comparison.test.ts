@@ -73,10 +73,10 @@ const board = boardWith({
   ],
 });
 const seasons: SeasonMmr[] = [
-  { player: 'alice', account: 'duo', season: 24, first: 1100, last: 1180, peak: peak(1250, 16) },
-  { player: 'alice', account: 'solo', season: 24, first: 1000, last: 980, peak: peak(1040, 15) },
-  { player: 'alice', account: 'duo', season: 23, first: 1000, last: 1090, peak: peak(1120, 15) },
-  { player: 'bob', account: 'duo', season: 24, first: 1300, last: 1290, peak: peak(1330, 17) },
+  { player: 'alice', account: 'duo', season: 24, first: 1100, last: 1180, peak: peak(1250, 16), startBest: null },
+  { player: 'alice', account: 'solo', season: 24, first: 1000, last: 980, peak: peak(1040, 15), startBest: null },
+  { player: 'alice', account: 'duo', season: 23, first: 1000, last: 1090, peak: peak(1120, 15), startBest: null },
+  { player: 'bob', account: 'duo', season: 24, first: 1300, last: 1290, peak: peak(1330, 17), startBest: null },
 ];
 const roster = ['alice', 'bob', 'charlie'];
 /** Everyone of the roster over season 24, as the page compares them. */

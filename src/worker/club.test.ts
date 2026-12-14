@@ -34,7 +34,7 @@ const count = async (sql: string, ...values: unknown[]) =>
       .first('n'),
   );
 
-/** Gives a player a duo and a solo rank, each with one reading of its history. */
+/** Gives a player a duo and a solo rank, each with one reading of its history and its best kept from before season 24. */
 const ranked = (player: string) =>
   env.DB.batch([
     env.DB.prepare(
@@ -49,6 +49,9 @@ const ranked = (player: string) =>
     env.DB.prepare(
       "INSERT INTO solo_mmr_entries (id, player, player_id, mmr, recorded_at) VALUES (?, ?, ?, 1320, '2026-11-01T10:00:00.000Z')",
     ).bind(`solo-of-${player}`, player, `Epic|${player}-solo|0`),
+    env.DB.prepare(
+      "INSERT INTO season_start_bests (player, account, season, mmr, tier, division) VALUES (?, 'duo', 24, 1300, 17, 2), (?, 'solo', 24, 1400, 18, 1)",
+    ).bind(player, player),
   ]);
 
 /** What the database still holds of a player's ranks, solo and duo. */
@@ -57,10 +60,12 @@ const ranksOf = async (player: string) => ({
   soloHistory: await count('SELECT COUNT(*) AS n FROM solo_mmr_entries WHERE player = ?', player),
   duo: await count('SELECT COUNT(*) AS n FROM player_ranks WHERE player = ?', player),
   duoHistory: await count('SELECT COUNT(*) AS n FROM mmr_entries WHERE player = ?', player),
+  soloStart: await count("SELECT COUNT(*) AS n FROM season_start_bests WHERE player = ? AND account = 'solo'", player),
+  duoStart: await count("SELECT COUNT(*) AS n FROM season_start_bests WHERE player = ? AND account = 'duo'", player),
 });
 
-const soloErased = { solo: 0, soloHistory: 0, duo: 1, duoHistory: 1 };
-const allKept = { solo: 1, soloHistory: 1, duo: 1, duoHistory: 1 };
+const soloErased = { solo: 0, soloHistory: 0, duo: 1, duoHistory: 1, soloStart: 0, duoStart: 1 };
+const allKept = { solo: 1, soloHistory: 1, duo: 1, duoHistory: 1, soloStart: 1, duoStart: 1 };
 
 let admin: string;
 let member: string;
@@ -76,6 +81,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM solo_mmr_entries'),
     env.DB.prepare('DELETE FROM player_ranks'),
     env.DB.prepare('DELETE FROM mmr_entries'),
+    env.DB.prepare('DELETE FROM season_start_bests'),
     env.DB.prepare("UPDATE club_settings SET name = 'Le Club Fictif'"),
     env.DB.prepare(
       "INSERT INTO members (id, email, role, duo_pseudo, platform, roster_position) VALUES ('member-alice', 'alice@example.com', 'admin', 'alice', 'pc', 1), ('member-bob', 'bob@example.com', 'member', 'bob', 'xbox', 2)",
@@ -163,21 +169,26 @@ describe('the profile', () => {
         env.DB.prepare(
           "INSERT INTO solo_ranks (player, player_id, mmr, status) VALUES ('bob', ?, 1320, 'ready') ON CONFLICT(player) DO NOTHING",
         ).bind(epicId),
+        env.DB.prepare(
+          "INSERT INTO season_start_bests (player, account, season, mmr) VALUES ('bob', 'solo', 24, 1400), ('bob', 'duo', 24, 1300) ON CONFLICT DO NOTHING",
+        ),
       ]);
     };
     const kept = async () => ({
       id: await env.DB.prepare("SELECT solo_player_id FROM members WHERE id = 'member-bob'").first('solo_player_id'),
       ranks: await count("SELECT COUNT(*) AS n FROM solo_ranks WHERE player = 'bob'"),
+      soloStarts: await count("SELECT COUNT(*) AS n FROM season_start_bests WHERE player = 'bob' AND account = 'solo'"),
+      duoStarts: await count("SELECT COUNT(*) AS n FROM season_start_bests WHERE player = 'bob' AND account = 'duo'"),
     });
     expect((await save('Bob Solo')).status).toBe(200);
     await found();
     expect((await save('BOB SOLO')).status).toBe(200);
-    expect(await kept()).toEqual({ id: epicId, ranks: 1 });
+    expect(await kept()).toEqual({ id: epicId, ranks: 1, soloStarts: 1, duoStarts: 1 });
     expect((await save('Bob Other')).status).toBe(200);
-    expect(await kept()).toEqual({ id: null, ranks: 0 });
+    expect(await kept()).toEqual({ id: null, ranks: 0, soloStarts: 0, duoStarts: 1 });
     await found();
     expect((await save('Bob Other', 'playstation')).status).toBe(200);
-    expect(await kept()).toEqual({ id: null, ranks: 0 });
+    expect(await kept()).toEqual({ id: null, ranks: 0, soloStarts: 0, duoStarts: 1 });
   });
 
   test('choosing a pseudo with history never hands over its game identity', async () => {

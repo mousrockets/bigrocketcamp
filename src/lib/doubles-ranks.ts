@@ -97,7 +97,7 @@ const rankLabel = (tier: number | null, division: number | null) =>
 
 /** Only this season's peak: an older one waits for the first reading of the season to start over. */
 const peakOf = (rank: StoredPeak | undefined): SeasonPeak | null =>
-  rank && rank.season === currentSeason.number && rank.peakMmr !== null
+  rank && rank.season === currentSeason() && rank.peakMmr !== null
     ? { mmr: rank.peakMmr, label: rankLabel(rank.peakTier, rank.peakDivision), tier: rank.peakTier }
     : null;
 
@@ -141,7 +141,7 @@ interface StoredSeasonStart extends StoredBest {
  */
 function seasonStartBestOf(rank: StoredSeasonStart | undefined): SeasonPeak | null {
   if (!rank) return null;
-  const started = rank.seasonStartSeason === currentSeason.number;
+  const started = rank.seasonStartSeason === currentSeason();
   const mmr = started ? rank.seasonStartBestMmr : rank.bestMmr;
   if (mmr === null) return null;
   const tier = started ? rank.seasonStartBestTier : rank.bestTier;
