@@ -129,13 +129,24 @@ export const formatShortMonth = (month: string): string =>
 export const formatWhen = (at: Date | number | string, now: Date | number = Date.now()): string =>
   sameParisDay(at, now) ? `à ${formatTime(at)}` : `le ${formatShortDate(at)} à ${formatTime(at)}`;
 
+/** "8 min", "2 h", "3 jours": the time since `at`, in its largest whole unit; null under a minute. */
+function elapsedSince(at: Date | number | string, now: Date | number): string | null {
+  const minutes = Math.max(0, Math.floor((Number(now) - new Date(at).getTime()) / 60_000));
+  if (minutes < 1) return null;
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  return count(Math.floor(hours / 24), 'jour');
+}
+
 /** "il y a 8 min": how long ago something happened. */
 export function formatAge(at: Date | number | string, now: Date | number = Date.now()): string {
-  const minutes = Math.max(0, Math.floor((Number(now) - new Date(at).getTime()) / 60_000));
-  if (minutes < 1) return 'à l’instant';
-  if (minutes < 60) return `il y a ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `il y a ${hours} h`;
-  const days = Math.floor(hours / 24);
-  return `il y a ${count(days, 'jour')}`;
+  const elapsed = elapsedSince(at, now);
+  return elapsed === null ? 'à l’instant' : `il y a ${elapsed}`;
+}
+
+/** "depuis 2 jours": how long something has lasted. */
+export function formatSince(at: Date | number | string, now: Date | number = Date.now()): string {
+  const elapsed = elapsedSince(at, now);
+  return elapsed === null ? 'depuis un instant' : `depuis ${elapsed}`;
 }

@@ -13,6 +13,7 @@ import { ratingOnLadder } from './ladder';
 import type { CardPlayer } from './player-card';
 import { PlayerSheet } from './player-sheet';
 import type { CardRank } from './rank-block';
+import { RankSourceAlert } from './rank-source-alert';
 import { currentStreak, debtOf, highestTier, latest } from './stats';
 import { TeamCarousel } from './team-carousel';
 
@@ -92,6 +93,7 @@ export function TeamPage() {
           </span>
         </header>
 
+        <RankSourceAlert />
         {mine && <DebtHero debt={mine.debt} streak={mine.streak} />}
         <AdventCard />
         {!board && <TeamPending error={error} />}

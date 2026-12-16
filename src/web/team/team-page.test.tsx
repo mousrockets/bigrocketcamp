@@ -436,3 +436,25 @@ test('the sheet shows the player’s sound badges, and a won one plays its sound
   play.mockRestore();
   globalThis.fetch = original;
 });
+
+const readAt = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * 3_600_000).toISOString();
+
+test.each([
+  ['the rank source has never read', { lastReadAt: null, stale: true }],
+  ['the last reading is under two hours old', { lastReadAt: readAt(1.9), stale: false }],
+  ['the instance has no rank source', null],
+])('warns of no rank reading while %s', async (_case, rankSource) => {
+  renderInApp(<TeamPage />, { board: boardWith({ ...board, rankSource }) });
+  await screen.findByRole('region', { name: 'Ta dette' });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test.each([
+  [3, 'Rangs non mis à jour depuis 3 h'],
+  [49, 'Rangs non mis à jour depuis 2 jours'],
+])('warns the club when the ranks were last read %i hours ago', async (hours, title) => {
+  renderInApp(<TeamPage />, { board: boardWith({ ...board, rankSource: { lastReadAt: readAt(hours), stale: true } }) });
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(title);
+  expect(alert).toHaveTextContent('Préviens la personne qui gère l’app.');
+});
