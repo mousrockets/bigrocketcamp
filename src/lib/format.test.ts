@@ -15,6 +15,7 @@ import {
   formatRecentDay,
   formatShortDay,
   formatShortMonth,
+  formatSince,
   formatTime,
   formatWeek,
   formatWeekdayDate,
@@ -49,6 +50,15 @@ test('an age says how long ago', () => {
   expect(formatAge('2026-11-07T11:52:00Z', now)).toBe('il y a 8 min');
   expect(formatAge('2026-11-07T10:00:00Z', now)).toBe('il y a 2 h');
   expect(formatAge('2026-11-05T12:00:00Z', now)).toBe('il y a 2 jours');
+});
+
+test('a duration says how long something has lasted', () => {
+  const now = Date.parse('2026-11-07T12:00:00Z');
+  expect(formatSince('2026-11-07T11:59:40Z', now)).toBe('depuis un instant');
+  expect(formatSince('2026-11-07T11:52:00Z', now)).toBe('depuis 8 min');
+  expect(formatSince('2026-11-07T09:30:00Z', now)).toBe('depuis 2 h');
+  expect(formatSince('2026-11-06T11:00:00Z', now)).toBe('depuis 1 jour');
+  expect(formatSince('2026-11-05T12:00:00Z', now)).toBe('depuis 2 jours');
 });
 
 test('a match time reads like a scoreboard', () => {

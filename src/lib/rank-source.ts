@@ -545,3 +545,10 @@ export async function readRankSourceHealth(db: Database, now: number = Date.now(
 
 export const rankSourceStale = (lastReadAt: string | null, now: number = Date.now()): boolean =>
   lastReadAt === null || now - Date.parse(lastReadAt) > staleAfter;
+
+/**
+ * The last reading, once the source has gone quiet: what the club is warned about. Null while the source reads, and
+ * before it ever read, when nothing has stopped yet.
+ */
+export const rankSourceSilentSince = (lastReadAt: string | null, now: number = Date.now()): string | null =>
+  lastReadAt !== null && rankSourceStale(lastReadAt, now) ? lastReadAt : null;

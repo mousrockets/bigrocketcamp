@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { joinTestClub } from '../lib/club-fixture';
 import { readDoublesRanks } from '../lib/doubles-ranks';
 import { saveOwnProfile } from '../lib/members';
-import { readRankSourceHealth } from '../lib/rank-source';
+import { rankSourceSilentSince, readRankSourceHealth } from '../lib/rank-source';
 import { currentSeason } from '../lib/season';
 
 const key = 'k'.repeat(40);
@@ -493,6 +493,16 @@ describe('the rank source health', () => {
       sessionPlayers: [],
       sessionMatchAt: null,
     });
+  });
+
+  test('warns the club two hours after the last reading, and not before any reading', () => {
+    const lastReadAt = '2026-12-14T18:00:00.000Z';
+    const read = Date.parse(lastReadAt);
+    expect(rankSourceSilentSince(null, read + 3 * hour)).toBeNull();
+    expect(rankSourceSilentSince(lastReadAt, read + hour)).toBeNull();
+    expect(rankSourceSilentSince(lastReadAt, read + 2 * hour)).toBeNull();
+    expect(rankSourceSilentSince(lastReadAt, read + 2 * hour + 60_000)).toBe(lastReadAt);
+    expect(rankSourceSilentSince(lastReadAt, read + 48 * hour)).toBe(lastReadAt);
   });
 
   test('ignores ranks the players entered themselves', async () => {
