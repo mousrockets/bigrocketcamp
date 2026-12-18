@@ -7,6 +7,7 @@ import type { MmrAccount, MmrEntry } from './mmr-ledger';
 import { inJsonList, orm, rowid, sqlNamed, statementOf } from './orm';
 import { readPlayerIdentities } from './player-identities';
 import { drinkDebts, mmrEntries, monthlyMmrPolicy, monthlyMmrResults, soloMmrEntries } from './schema';
+import { readSlotRenames, renamer } from './slot-renames';
 
 /**
  * How long after its end a month closes: the rank source may still send a reading of its last minutes for a day,
@@ -284,6 +285,24 @@ export async function closeMonthlyMmr(db: Database, roster: Roster, now: number 
   return { ok: true, closed, month: current };
 }
 
+interface FrozenMonth {
+  rows?: { player: string }[];
+  missing?: string[];
+  losers?: string[];
+  debts?: DrinkDebt[];
+}
+
+/** A closed month as it was frozen, its players under their current duo pseudo. */
+function renamedSnapshot<Frozen extends FrozenMonth>(snapshot: Frozen, renamed: (name: string) => string): Frozen {
+  return {
+    ...snapshot,
+    rows: snapshot.rows?.map((row) => ({ ...row, player: renamed(row.player) })),
+    missing: snapshot.missing?.map(renamed),
+    losers: snapshot.losers?.map(renamed),
+    debts: snapshot.debts?.map((debt) => ({ ...debt, payer: renamed(debt.payer), recipient: renamed(debt.recipient) })),
+  };
+}
+
 export async function settleDrink(
   db: Database,
   roster: Roster,
@@ -295,8 +314,10 @@ export async function settleDrink(
   const query = orm(db);
   const debt = await query.select(sqlNamed(drinkDebts)).from(drinkDebts).where(eq(drinkDebts.id, id)).get();
   if (!debt) throw withStatus('Dette introuvable.', 404);
-  const own = (await readPlayerIdentities(db, roster, userId)).map((identity) => identity.slot);
-  if (!own.includes(debt.payer) && !own.includes(debt.recipient)) {
+  const [identities, renames] = await Promise.all([readPlayerIdentities(db, roster, userId), readSlotRenames(db)]);
+  const own = identities.map((identity) => identity.slot);
+  const renamed = renamer(renames);
+  if (!own.includes(renamed(debt.payer)) && !own.includes(renamed(debt.recipient))) {
     throw withStatus('Seuls les deux joueurs concernés peuvent confirmer la boisson.', 403);
   }
   if (undo) {
@@ -325,7 +346,7 @@ export async function readMonthlyMmr(
   const roster = rosterOf(players);
   const month = parisMonth(now);
   const query = orm(db);
-  const [latest, closed, debts, identities, config] = await Promise.all([
+  const [latest, closed, debts, identities, config, renames] = await Promise.all([
     latestEntries(db, roster, month),
     query
       .select({ closed_at: monthlyMmrResults.closedAt, snapshot: monthlyMmrResults.snapshot })
@@ -337,21 +358,23 @@ export async function readMonthlyMmr(
       .orderBy(desc(drinkDebts.month), asc(drinkDebts.payer), asc(drinkDebts.recipient)),
     readPlayerIdentities(db, roster, userId),
     readPolicy(db),
+    readSlotRenames(db),
   ]);
+  const renamed = renamer(renames);
   const allowedPlayers = identities.map((identity) => identity.slot);
   const { debts: _preview, losers: _last, ...live } = monthlyRanking(roster, latest.results, month, { live: true });
   return {
     startsMonth: config?.starts_month ?? month,
     current: { ...live, status: 'live' as const },
-    closed: closed.map((row) => ({ ...JSON.parse(row.snapshot), closedAt: row.closed_at })),
+    closed: closed.map((row) => ({ ...renamedSnapshot(JSON.parse(row.snapshot), renamed), closedAt: row.closed_at })),
     allowedPlayers,
     debts: debts.map((debt) => ({
       id: debt.id,
       month: debt.month,
-      payer: debt.payer,
-      recipient: debt.recipient,
+      payer: renamed(debt.payer),
+      recipient: renamed(debt.recipient),
       paidAt: debt.paid_at,
-      canSettle: allowedPlayers.includes(debt.payer) || allowedPlayers.includes(debt.recipient),
+      canSettle: allowedPlayers.includes(renamed(debt.payer)) || allowedPlayers.includes(renamed(debt.recipient)),
       canUndo: Boolean(debt.paid_at) && debt.paid_by === userId && now - Date.parse(debt.paid_at ?? '') <= undoMs,
     })),
   };

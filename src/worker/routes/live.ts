@@ -12,6 +12,7 @@ import {
   unassignedPrefix,
 } from '../../lib/player-identities';
 import { matchKey, observationWrites } from '../../lib/reconcile';
+import { readSlotRenames } from '../../lib/slot-renames';
 import { type AppEnv, sameOrigin } from '../auth';
 import { failure } from '../respond';
 import { jsonBody } from '../validate';
@@ -108,8 +109,9 @@ export const liveRoutes = new Hono<AppEnv>()
         // The match is stored either way: a build that fails here is done by the next board that asks.
         const guids = [...new Set([...rows, ...departures].map((row) => matchKey(row.matchGuid)))];
         try {
+          const renames = await readSlotRenames(db);
           for (let attempt = 0; attempt < 3 && guids.length; attempt++) {
-            const built = new Set(await buildMatches(db, roster, bindings, guids));
+            const built = new Set(await buildMatches(db, roster, bindings, guids, renames));
             guids.splice(0, guids.length, ...guids.filter((guid) => !built.has(guid)));
           }
         } catch (error) {

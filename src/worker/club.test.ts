@@ -143,16 +143,17 @@ describe('the profile', () => {
     expect((await call('/api/profile', member, 'PUT', { duoPseudo: 'bob', platform: 'ps5' })).status).toBe(400);
   });
 
-  test('a duo pseudo changes until the player has game history, then stays', async () => {
+  test('a duo pseudo with game history changes, and the history follows it', async () => {
     expect((await call('/api/profile', member, 'PUT', { duoPseudo: 'bobby', platform: 'pc' })).status).toBe(200);
     await env.DB.prepare(
       "INSERT INTO exercises (id, player, count, day, created, author, type) VALUES ('exercise-of-bobby-0001', 'bobby', 10, '2026-11-01', '2026-11-01T10:00:00.000Z', 'member-bob', 'pushups')",
     ).run();
     const locked = await (await call('/api/profile', member)).json<{ duoPseudoLocked: boolean }>();
     expect(locked.duoPseudoLocked).toBe(true);
-    expect((await call('/api/profile', member, 'PUT', { duoPseudo: 'bob', platform: 'pc' })).status).toBe(409);
+    expect((await call('/api/profile', member, 'PUT', { duoPseudo: 'bob', platform: 'pc' })).status).toBe(200);
+    expect(await count("SELECT COUNT(*) AS n FROM exercises WHERE player = 'bob'")).toBe(1);
     const otherFields = await call('/api/profile', member, 'PUT', {
-      duoPseudo: 'bobby',
+      duoPseudo: 'bob',
       soloPseudo: 'Solo',
       platform: 'playstation',
     });

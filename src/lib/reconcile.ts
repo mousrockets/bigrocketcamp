@@ -12,6 +12,7 @@ import {
   resultObservations,
   sourceReports,
 } from './schema';
+import { readSlotRenames, renamer, type SlotRename } from './slot-renames';
 
 /** A result as stored and as served to the web app. */
 export interface StoredResult {
@@ -588,11 +589,17 @@ export interface Alias {
 
 /**
  * Names a newly received namesake after the club player who confirmed its stable platform ID; until then it
- * stays unassigned. Resolving it later changes no historical source payload.
+ * stays unassigned. A player who left a duo pseudo for another is named after the new one. Neither changes any
+ * historical source payload.
  */
-export function aliasAssigner(roster: Roster, aliases: readonly Alias[]) {
+export function aliasAssigner(roster: Roster, aliases: readonly Alias[], renames: readonly SlotRename[] = []) {
+  const renamed = renamer(renames);
   return <Row extends { name?: unknown; player_id?: unknown }>(row: Row): Row => {
-    if (typeof row?.name !== 'string' || !row.name.startsWith('Non attribué · ')) return row;
+    if (typeof row?.name !== 'string') return row;
+    if (!row.name.startsWith('Non attribué · ')) {
+      const slot = renamed(row.name);
+      return slot === row.name ? row : { ...row, name: slot };
+    }
     const alias = aliases.find(
       (candidate) => playerKey(candidate.player_id) === playerKey(row.player_id) && roster.includes(candidate.slot),
     );
@@ -609,9 +616,17 @@ export interface MatchSources {
   departures?: (Departure & { payload: string })[];
 }
 
-/** Reconciles every source received, with unassigned namesakes named after their confirmed player. */
-export function mergeSources(roster: Roster, aliases: readonly Alias[], sources: MatchSources) {
-  const assign = aliasAssigner(roster, aliases);
+/**
+ * Reconciles every source received, with unassigned namesakes named after their confirmed player, and players who
+ * changed their duo pseudo after their new one.
+ */
+export function mergeSources(
+  roster: Roster,
+  aliases: readonly Alias[],
+  sources: MatchSources,
+  renames: readonly SlotRename[] = [],
+) {
+  const assign = aliasAssigner(roster, aliases, renames);
   const assignPayload = <Source extends { payload: string }>(source: Source): Source => {
     try {
       return { ...source, payload: JSON.stringify(assign(JSON.parse(source.payload))) };
@@ -640,7 +655,7 @@ export function mergeSources(roster: Roster, aliases: readonly Alias[], sources:
 /** Reconciles the whole history at once: the reference the stored match results must equal. */
 export async function readMerged(db: Database, roster: Roster) {
   const query = orm(db);
-  const [legacy, observations, rosters, reports, departures, aliases] = await Promise.all([
+  const [legacy, observations, rosters, reports, departures, aliases, renames] = await Promise.all([
     query
       .select(sqlNamed(prototypeResults))
       .from(prototypeResults)
@@ -652,6 +667,7 @@ export async function readMerged(db: Database, roster: Roster) {
     query
       .select({ player_id: playerIdentityAliases.playerId, slot: playerIdentityAliases.slot })
       .from(playerIdentityAliases),
+    readSlotRenames(db),
   ]);
-  return mergeSources(roster, aliases, { legacy, observations, rosters, reports, departures });
+  return mergeSources(roster, aliases, { legacy, observations, rosters, reports, departures }, renames);
 }

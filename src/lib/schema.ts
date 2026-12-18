@@ -190,6 +190,16 @@ export const playerIdentityAliases = sqliteTable('player_identity_aliases', {
   confirmedAt: text('confirmed_at').notNull(),
 });
 
+/**
+ * The duo pseudos a member left for another: records that never change (sources, closed months, debts) keep the old
+ * one, and are read under `slot`. An old pseudo stays reserved: no one else inherits its history.
+ */
+export const slotRenames = sqliteTable('slot_renames', {
+  from: text('from').primaryKey(),
+  slot: text('slot').notNull(),
+  renamedAt: text('renamed_at').notNull().default(isoNow),
+});
+
 // Matches: what the sources sent, and what the board shows
 
 /** One player's line of a match, as one source saw it (`payload`: the line as JSON). */

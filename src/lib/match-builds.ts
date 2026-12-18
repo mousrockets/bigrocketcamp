@@ -25,6 +25,7 @@ import {
   sourceReports,
   syncState,
 } from './schema';
+import type { SlotRename } from './slot-renames';
 
 // The board shows each match as its sources reconcile it. Reconciling the whole history on every visit
 // would not fit the free plan, so each match is rebuilt alone when it receives a source, and stored.
@@ -179,10 +180,11 @@ export async function buildMatches(
   roster: Roster,
   aliases: readonly Alias[],
   guids: readonly string[],
+  renames: readonly SlotRename[] = [],
 ): Promise<string[]> {
   const built: string[] = [];
   for (let index = 0; index < guids.length; index += chunkSize) {
-    built.push(...(await buildChunk(db, roster, aliases, guids.slice(index, index + chunkSize))));
+    built.push(...(await buildChunk(db, roster, aliases, guids.slice(index, index + chunkSize), renames)));
   }
   return built;
 }
@@ -223,16 +225,27 @@ function readSources(db: Database, guids: readonly string[]) {
   ]);
 }
 
-async function buildChunk(db: Database, roster: Roster, aliases: readonly Alias[], guids: readonly string[]) {
+async function buildChunk(
+  db: Database,
+  roster: Roster,
+  aliases: readonly Alias[],
+  guids: readonly string[],
+  renames: readonly SlotRename[],
+) {
   const [builds, observations, reports, departures, legacy, legacyRosters, stored] = await readSources(db, guids);
   const existing = stored as StoredRow[];
-  const merged = mergeSources(roster, aliases, {
-    legacy: legacy as StoredResult[],
-    observations: observations as (Observation & { payload: string })[],
-    rosters: legacyRosters as CompleteRoster[],
-    reports: reports as (SourceReport & { players: string })[],
-    departures: departures as (Departure & { payload: string })[],
-  });
+  const merged = mergeSources(
+    roster,
+    aliases,
+    {
+      legacy: legacy as StoredResult[],
+      observations: observations as (Observation & { payload: string })[],
+      rosters: legacyRosters as CompleteRoster[],
+      reports: reports as (SourceReport & { players: string })[],
+      departures: departures as (Departure & { payload: string })[],
+    },
+    renames,
+  );
   const expected = new Map(merged.rosters.map((complete) => [complete.match_guid, complete.expected_players]));
   const wanted = new Set(guids);
   const next = merged.rows
@@ -295,14 +308,22 @@ export async function pendingMatches(db: Database, limit: number): Promise<strin
   return pending.map((row) => row.match_guid);
 }
 
-async function basisOf(roster: Roster, aliases: readonly Alias[], code: string): Promise<string> {
+async function basisOf(
+  roster: Roster,
+  aliases: readonly Alias[],
+  renames: readonly SlotRename[],
+  code: string,
+): Promise<string> {
   const relevant = aliases
     .filter((alias) => roster.includes(alias.slot))
     .map((alias) => [alias.player_id, alias.slot])
     .sort((a, b) => String(a).localeCompare(String(b)));
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(JSON.stringify([code, roster, relevant])),
+    // Without renames, the basis stays the one stored before them: no rebuild of every match.
+    new TextEncoder().encode(
+      JSON.stringify(renames.length ? [code, roster, relevant, renames] : [code, roster, relevant]),
+    ),
   );
   return [...new Uint8Array(digest).slice(0, 12)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -317,9 +338,13 @@ export async function buildPendingMatches(
   db: Database,
   roster: Roster,
   aliases: readonly Alias[],
-  { rounds = 2, code = __MATCH_BUILD_CODE__ }: { rounds?: number; code?: string } = {},
+  {
+    rounds = 2,
+    code = __MATCH_BUILD_CODE__,
+    renames = [],
+  }: { rounds?: number; code?: string; renames?: readonly SlotRename[] } = {},
 ): Promise<boolean> {
-  const basis = await basisOf(roster, aliases, code);
+  const basis = await basisOf(roster, aliases, renames, code);
   const query = orm(db);
   const stored = await query
     .select({ matchBasis: syncState.matchBasis })
@@ -335,7 +360,7 @@ export async function buildPendingMatches(
   for (let round = 0; round < rounds; round++) {
     const pending = await pendingMatches(db, chunkSize);
     if (!pending.length) return false;
-    await buildMatches(db, roster, aliases, pending);
+    await buildMatches(db, roster, aliases, pending, renames);
   }
   return (await pendingMatches(db, 1)).length > 0;
 }
