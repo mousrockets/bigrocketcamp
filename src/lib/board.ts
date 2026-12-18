@@ -20,6 +20,7 @@ import {
   syncRemovals,
   syncState,
 } from './schema';
+import { readSlotRenames } from './slot-renames';
 
 // What the board shows. A board that opens reads everything once, page by page; an open board then
 // receives only what changed since its last version, so its cost follows the activity, not the history.
@@ -72,13 +73,14 @@ export async function readHead(db: Database): Promise<BoardHead> {
 
 /** Brings the stored match results up to date; returns the club's players and whether matches still wait. */
 export async function prepareBoard(db: Database): Promise<{ players: ClubPlayer[]; pending: boolean }> {
-  const [players, aliases] = await Promise.all([
+  const [players, aliases, renames] = await Promise.all([
     readClubPlayers(db),
     orm(db)
       .select({ player_id: playerIdentityAliases.playerId, slot: playerIdentityAliases.slot })
       .from(playerIdentityAliases),
+    readSlotRenames(db),
   ]);
-  const pending = await buildPendingMatches(db, rosterOf(players), aliases satisfies Alias[]);
+  const pending = await buildPendingMatches(db, rosterOf(players), aliases satisfies Alias[], { renames });
   return { players, pending };
 }
 

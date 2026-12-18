@@ -32,7 +32,7 @@ export type ProfileInput = z.input<typeof profile>;
 
 /** The member's own profile, read and saved. */
 export const ownProfile = memberProfile.extend({
-  /** A duo pseudo with game history no longer changes: every record of the player is keyed by it. */
+  /** A duo pseudo with game history: changing it renames the player, whose history follows. */
   duoPseudoLocked: z.boolean(),
   /** Whom the member measures against on Stats; absent from an API older than the pros, null until they choose. */
   comparedPro: z.string().nullable().catch(null),

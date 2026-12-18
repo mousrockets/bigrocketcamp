@@ -23,6 +23,7 @@ import {
   soloRanks,
   soundDraws,
 } from './schema';
+import { renamedTo, slotRenameWrites } from './slot-renames';
 
 // Members join by invitation only, from an administrator, and fill in their own profile.
 
@@ -40,7 +41,7 @@ export interface Profile {
 }
 
 export interface OwnProfile extends Profile {
-  /** A duo pseudo with game history no longer changes: every record of the player is keyed by it. */
+  /** A duo pseudo with game history: changing it renames the player, whose history follows. */
   duoPseudoLocked: boolean;
   /** Whom the member measures against on Stats; null until they choose. Theirs alone: no other member reads it. */
   comparedPro: string | null;
@@ -127,8 +128,14 @@ export async function saveOwnProfile(
   { duoPseudo, soloPseudo, platform, firstName }: ProfileInput,
 ): Promise<OwnProfile> {
   const current = await readOwnProfile(db, memberId);
-  if (current.duoPseudoLocked && current.duoPseudo !== duoPseudo) {
-    throw withStatus('Ton pseudo duo a déjà un historique : il ne peut plus changer.', 409);
+  // A duo pseudo with history is renamed: the history follows it (src/lib/slot-renames.ts).
+  const renamedFrom = current.duoPseudoLocked && current.duoPseudo !== duoPseudo ? current.duoPseudo : null;
+  const leftBy = await renamedTo(db, duoPseudo);
+  if (leftBy !== null && leftBy !== current.duoPseudo) {
+    throw withStatus('Ce pseudo duo était celui d’un autre membre : choisis-en un autre.', 409);
+  }
+  if (renamedFrom !== null && leftBy === null && (await slotHasHistory(db, duoPseudo))) {
+    throw withStatus('Ce pseudo duo a déjà son propre historique : choisis-en un autre.', 409);
   }
   const [holder] = await orm(db)
     .select({ id: members.id })
@@ -139,7 +146,7 @@ export async function saveOwnProfile(
   const soloAccountChanged =
     current.soloPseudo?.toLowerCase() !== soloPseudo?.toLowerCase() ||
     current.platform !== platform ||
-    current.duoPseudo !== duoPseudo;
+    (renamedFrom === null && current.duoPseudo !== duoPseudo);
   // A pseudo with history may be chosen: a new player finds their matches under it. Its game identity
   // (player_identities.owner) never follows on its own: only an administrator hands it over.
   try {
@@ -155,17 +162,18 @@ export async function saveOwnProfile(
         rosterPosition: sql`COALESCE(${members.rosterPosition}, (SELECT COALESCE(MAX(${members.rosterPosition}), 0) + 1 FROM ${members}))`,
       })
       .where(eq(members.id, memberId));
-    if (soloAccountChanged && current.duoPseudo !== null) {
-      await query.batch([
-        update,
-        query.delete(soloRanks).where(eq(soloRanks.player, current.duoPseudo)),
-        query
-          .delete(seasonStartBests)
-          .where(and(eq(seasonStartBests.player, current.duoPseudo), eq(seasonStartBests.account, 'solo'))),
-      ]);
-    } else {
-      await update;
-    }
+    const slot = renamedFrom === null ? current.duoPseudo : duoPseudo;
+    const forgetSolo =
+      soloAccountChanged && slot !== null
+        ? [
+            query.delete(soloRanks).where(eq(soloRanks.player, slot)),
+            query
+              .delete(seasonStartBests)
+              .where(and(eq(seasonStartBests.player, slot), eq(seasonStartBests.account, 'solo'))),
+          ]
+        : [];
+    const rename = renamedFrom === null ? [] : slotRenameWrites(query, renamedFrom, duoPseudo);
+    await query.batch([update, ...rename, ...forgetSolo]);
   } catch (error) {
     if (isUniqueViolation(error)) throw withStatus('Ce pseudo duo est déjà celui d’un autre membre.', 409);
     throw error;

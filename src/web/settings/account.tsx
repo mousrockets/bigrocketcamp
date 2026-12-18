@@ -91,7 +91,7 @@ export function AccountSettings() {
           label="Comptes Epic"
           note={
             <>
-              {me.duoPseudoLocked && <Note>Ton pseudo duo est figé : des matchs y sont déjà rattachés.</Note>}
+              {me.duoPseudoLocked && <Note>Nouveau pseudo en jeu ? Change-le ici, tout ton historique suit.</Note>}
               <form.Subscribe
                 selector={(state) => [state.fieldMeta.duoPseudo?.errors, state.fieldMeta.soloPseudo?.errors]}
               >
@@ -110,7 +110,7 @@ export function AccountSettings() {
                     autoComplete="off"
                     spellCheck={false}
                     aria-invalid={!field.state.meta.isValid || undefined}
-                    disabled={me.duoPseudoLocked || save.isPending}
+                    disabled={save.isPending}
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
