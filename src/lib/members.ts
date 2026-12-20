@@ -162,14 +162,17 @@ export async function saveOwnProfile(
         rosterPosition: sql`COALESCE(${members.rosterPosition}, (SELECT COALESCE(MAX(${members.rosterPosition}), 0) + 1 FROM ${members}))`,
       })
       .where(eq(members.id, memberId));
-    const slot = renamedFrom === null ? current.duoPseudo : duoPseudo;
+    // A player leaving their slot for a new one takes nothing along: the solo readings left behind are erased. A new
+    // solo pseudo keeps them: it is often the same account renamed, and the first reading of the account tells
+    // (src/lib/rank-source.ts starts the row over for another account).
+    const leftSlot = renamedFrom === null && current.duoPseudo !== duoPseudo ? current.duoPseudo : null;
     const forgetSolo =
-      soloAccountChanged && slot !== null
+      leftSlot !== null
         ? [
-            query.delete(soloRanks).where(eq(soloRanks.player, slot)),
+            query.delete(soloRanks).where(eq(soloRanks.player, leftSlot)),
             query
               .delete(seasonStartBests)
-              .where(and(eq(seasonStartBests.player, slot), eq(seasonStartBests.account, 'solo'))),
+              .where(and(eq(seasonStartBests.player, leftSlot), eq(seasonStartBests.account, 'solo'))),
           ]
         : [];
     const rename = renamedFrom === null ? [] : slotRenameWrites(query, renamedFrom, duoPseudo);

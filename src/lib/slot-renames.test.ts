@@ -57,6 +57,8 @@ beforeEach(async () => {
       'monthly_mmr_results',
       'drink_debts',
       'slot_renames',
+      'solo_ranks',
+      'season_start_bests',
     ].map((table) => db.prepare(`DELETE FROM ${table}`)),
   );
   await joinTestClub(db);
@@ -155,6 +157,20 @@ describe('a member who changes their duo pseudo', () => {
       .run();
     await expect(rename('gone')).rejects.toMatchObject({ status: 409 });
     expect(await count("SELECT COUNT(*) AS n FROM exercises WHERE player = 'bob'")).toBe(1);
+  });
+
+  test('who renames their solo account at the same time keeps its peaks all time', async () => {
+    await db.batch([
+      db.prepare(
+        "INSERT INTO solo_ranks (player, player_id, mmr, status, best_mmr, season_start_season, season_start_best_mmr) VALUES ('bob', 'Epic|bob-solo|0', 1300, 'ready', 1560, 25, 1500)",
+      ),
+      db.prepare("INSERT INTO season_start_bests (player, account, season, mmr) VALUES ('bob', 'solo', 25, 1500)"),
+    ]);
+    await saveOwnProfile(db, 'member-bob', { duoPseudo: 'bobby', soloPseudo: 'Bobby Solo', platform: 'pc' });
+    expect(await db.prepare('SELECT player, best_mmr, season_start_best_mmr FROM solo_ranks').all()).toMatchObject({
+      results: [{ player: 'bobby', best_mmr: 1560, season_start_best_mmr: 1500 }],
+    });
+    expect(await count("SELECT COUNT(*) AS n FROM season_start_bests WHERE player = 'bobby'")).toBe(1);
   });
 
   test('can come back to their old pseudo, and the old records are theirs again', async () => {

@@ -351,6 +351,13 @@
       "when": 1797592736944,
       "tag": "0049_slot_renames",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1797760645155,
+      "tag": "0050_solo_best_restore",
+      "breakpoints": true
     }
   ]
 }
