@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { readRoster } from '../../lib/club';
 import { invalidLiveMatch, type LivePlayers, type LiveReceived, livePayloadInput } from '../../lib/contract';
 import { statfeedLabelsOf } from '../../lib/game-stats';
-import { isLeft, isRankedDoubles, livePayloadRows } from '../../lib/live-stats';
+import { isLeft, isRankedDoubles, livePayloadRows, withTrustedOwnGoals } from '../../lib/live-stats';
 import { buildMatches } from '../../lib/match-builds';
 import {
   attributeLivePlayers,
@@ -52,7 +52,7 @@ export const liveRoutes = new Hono<AppEnv>()
       const memberId = c.var.member.id;
       try {
         const roster = await readRoster(db);
-        const match = c.req.valid('json');
+        const match = withTrustedOwnGoals(c.req.valid('json'), c.req.header('User-Agent'));
         const left = isLeft(match);
         const parsed = livePayloadRows(roster, match);
         const [accounts, bindings] = await Promise.all([

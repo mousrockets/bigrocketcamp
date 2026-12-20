@@ -154,6 +154,37 @@ export const isLeft = (payload: unknown): payload is LiveLeft =>
   typeof payload === 'object' && payload !== null && (payload as { left?: unknown }).left === true;
 
 /**
+ * The first collector whose own goals can be trusted. Up to 0.8.4, it took about a goal in three for the scorer's
+ * own goal: online, the live GoalScored often carries the previous goal's location.
+ */
+const ownGoalsTrustedSince = [0, 8, 5];
+
+/** Whether the sender counts own goals right: a collector of `ownGoalsTrustedSince` or newer, by its User-Agent. */
+export function countsOwnGoals(userAgent: string | undefined): boolean {
+  const version = /^bigrocketcamp-collector\/(\d+)\.(\d+)\.(\d+)/
+    .exec(userAgent ?? '')
+    ?.slice(1)
+    .map(Number);
+  if (!version) return false;
+  const differing = version.findIndex((part, index) => part !== ownGoalsTrustedSince[index]);
+  return differing === -1 || (version[differing] ?? 0) > (ownGoalsTrustedSince[differing] ?? 0);
+}
+
+/** The payload without its own goals when its sender counts them wrong; its other stats stay. */
+export function withTrustedOwnGoals<Payload extends LivePayload>(payload: Payload, userAgent: string | undefined) {
+  if (countsOwnGoals(userAgent)) return payload;
+  const withoutOwnGoals = <Line extends object>({ OwnGoals: _wrong, ...line }: Line & { OwnGoals?: unknown }) =>
+    line as Line;
+  const players = payload.state.Players.map(withoutOwnGoals);
+  const departures = isLeft(payload) ? undefined : payload.departures?.map(withoutOwnGoals);
+  return {
+    ...payload,
+    state: { ...payload.state, Players: players },
+    ...(departures ? { departures } : {}),
+  } as Payload;
+}
+
+/**
  * One change of the game's clock near the end of a match. The trace shows how the game ends a forfeit, which no
  * documentation says: whether the clock keeps the time left, or goes to 0:00 at once or after MatchEnded.
  */

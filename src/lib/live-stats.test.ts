@@ -3,7 +3,16 @@ import { describe, expect, test } from 'vitest';
 import { roster } from './club-fixture';
 import { summarize } from './domain';
 import { liveBridge } from './live-bridge';
-import { isLeft, matchCapture, matchModeOf, parseLiveMatch, statsStream } from './live-stats';
+import {
+  countsOwnGoals,
+  isLeft,
+  type LiveMatch,
+  matchCapture,
+  matchModeOf,
+  parseLiveMatch,
+  statsStream,
+  withTrustedOwnGoals,
+} from './live-stats';
 import { endingOf } from './match-rules';
 import { attributeLivePlayers, readIdentityBindings } from './player-identities';
 import { observationWrites, readMerged } from './reconcile';
@@ -415,6 +424,27 @@ describe('live stats', () => {
       expect(kept.departures).toEqual([]);
     }
     expect(parseLiveMatch(roster, { ...p, departures: Array(9).fill(gone) }, now).departures).toEqual([]);
+  });
+
+  test('drops the own goals of a collector up to 0.8.4, from the scoreboard and the departures', () => {
+    const p = payload('own-goals');
+    const [gone, ...present] = p.state.Players.map((player) => ({ ...player, OwnGoals: 1 }));
+    const match = { ...p, state: { ...p.state, Players: present }, departures: [gone] } as unknown as LiveMatch;
+    const ownGoals = (userAgent?: string) => {
+      const parsed = parseLiveMatch(roster, withTrustedOwnGoals(match, userAgent), now);
+      return [...parsed.rows, ...parsed.departures].map((row) => row.gameStats?.ownGoals);
+    };
+    expect(ownGoals('bigrocketcamp-collector/0.8.5')).toEqual(Array(6).fill(1));
+    for (const userAgent of [
+      'bigrocketcamp-collector/0.8.4',
+      'bigrocketcamp-collector/0.7.12',
+      'Mozilla/5.0',
+      undefined,
+    ])
+      expect(ownGoals(userAgent)).toEqual(Array(6).fill(undefined));
+    expect(['0.9.0', '1.0.0', '0.8.10'].map((version) => countsOwnGoals(`bigrocketcamp-collector/${version}`))).toEqual(
+      [true, true, true],
+    );
   });
 
   test('opponents all gone before the end are a forfeit; gone after it, or one unplaced, they are not', () => {
