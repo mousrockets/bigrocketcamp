@@ -160,7 +160,7 @@ describe('the profile', () => {
     expect(otherFields.status).toBe(200);
   });
 
-  test('another solo pseudo or platform forgets the solo account found, so the rank source looks it up again', async () => {
+  test('another solo pseudo or platform makes the rank source look the account up again, its peaks kept until then', async () => {
     const epicId = `Epic|${'b'.repeat(32)}|0`;
     const save = (soloPseudo: string, platform = 'pc') =>
       call('/api/profile', member, 'PUT', { duoPseudo: 'bob', soloPseudo, platform });
@@ -186,10 +186,10 @@ describe('the profile', () => {
     expect((await save('BOB SOLO')).status).toBe(200);
     expect(await kept()).toEqual({ id: epicId, ranks: 1, soloStarts: 1, duoStarts: 1 });
     expect((await save('Bob Other')).status).toBe(200);
-    expect(await kept()).toEqual({ id: null, ranks: 0, soloStarts: 0, duoStarts: 1 });
+    expect(await kept()).toEqual({ id: null, ranks: 1, soloStarts: 1, duoStarts: 1 });
     await found();
     expect((await save('Bob Other', 'playstation')).status).toBe(200);
-    expect(await kept()).toEqual({ id: null, ranks: 0, soloStarts: 0, duoStarts: 1 });
+    expect(await kept()).toEqual({ id: null, ranks: 1, soloStarts: 1, duoStarts: 1 });
   });
 
   test('choosing a pseudo with history never hands over its game identity', async () => {

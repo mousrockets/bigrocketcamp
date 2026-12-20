@@ -414,8 +414,44 @@ describe('the solo accounts', () => {
     expect(await best()).toBe(1560);
     await post([solo(1580)]);
     expect(await best()).toBe(1580);
+    await env.DB.prepare(
+      "INSERT INTO season_start_bests (player, account, season, mmr) VALUES ('bob', 'solo', ?, 1560), ('bob', 'duo', ?, 1300)",
+    )
+      .bind(currentSeason(), currentSeason())
+      .run();
     await saveOwnProfile(env.DB, 'member-bob', { duoPseudo: 'bob', soloPseudo: 'Bob Other', platform: 'pc' });
-    expect(await best()).toBeNull();
+    await post([solo(1200, { playerId: `Epic|${'c'.repeat(32)}|0`, name: 'Bob Other' })]);
+    expect(await best()).toBe(1200);
+    const starts = await env.DB.prepare("SELECT account FROM season_start_bests WHERE player = 'bob'").all();
+    expect(starts.results).toEqual([{ account: 'duo' }]);
+  });
+
+  test('a solo account renamed in the game keeps its peaks all time, before the season too', async () => {
+    await soloPseudo('Bob Solo');
+    await post([solo(1320, { tier: 17, division: 4 })]);
+    await env.DB.prepare(
+      `UPDATE solo_ranks SET best_mmr = 1560, best_tier = NULL, best_division = NULL,
+        season_start_season = ?, season_start_best_mmr = 1500 WHERE player = 'bob'`,
+    )
+      .bind(currentSeason())
+      .run();
+    await env.DB.prepare(
+      "INSERT INTO season_start_bests (player, account, season, mmr) VALUES ('bob', 'solo', ?, 1500)",
+    )
+      .bind(currentSeason())
+      .run();
+    const peaks = async () => {
+      const [ranks] = await readDoublesRanks(env.DB, ['bob']);
+      const kept = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM season_start_bests WHERE player = 'bob' AND account = 'solo'",
+      ).first('n');
+      return { best: ranks?.solo?.best, beforeSeason: ranks?.solo?.seasonStartBest?.mmr, kept };
+    };
+    await saveOwnProfile(env.DB, 'member-bob', { duoPseudo: 'bob', soloPseudo: 'Bob Renamed', platform: 'pc' });
+    expect(await peaks()).toEqual({ best: 1560, beforeSeason: 1500, kept: 1 });
+    await post([solo(1300, { name: 'Bob Renamed' })]);
+    expect(await learnedId()).toBe(epicId);
+    expect(await peaks()).toEqual({ best: 1560, beforeSeason: 1500, kept: 1 });
   });
 
   test('a solo account’s best rating keeps the rank it came with, and one set by hand has none', async () => {

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, lt, lte, max, or, type SQLWrapper, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, isNotNull, isNull, lt, lte, max, ne, or, type SQLWrapper, sql } from 'drizzle-orm';
 import { type Platform, readClubPlayers } from './club';
 import { parisDay } from './days';
 import type { Database } from './db';
@@ -354,6 +354,46 @@ async function duoWrites(query: Orm, rank: ObservedRank): Promise<Writes> {
   return { writes, changed };
 }
 
+/**
+ * A member who names another solo account starts its peaks over; one who renamed the same account keeps them. The
+ * row stays through a change of pseudo, so this first reading of the account tells the two apart.
+ */
+function anotherSoloAccountWrites(query: Orm, rank: ObservedRank) {
+  const heldElsewhere = and(
+    eq(soloRanks.player, rank.player),
+    isNotNull(soloRanks.playerId),
+    ne(soloRanks.playerId, rank.playerId),
+  );
+  return [
+    query
+      .delete(seasonStartBests)
+      .where(
+        and(
+          eq(seasonStartBests.player, rank.player),
+          eq(seasonStartBests.account, 'solo'),
+          exists(query.select({ one: sql`1` }).from(soloRanks).where(heldElsewhere)),
+        ),
+      ),
+    query
+      .update(soloRanks)
+      .set({
+        season: null,
+        peakMmr: null,
+        peakTier: null,
+        peakDivision: null,
+        peakAt: null,
+        bestMmr: null,
+        bestTier: null,
+        bestDivision: null,
+        seasonStartSeason: null,
+        seasonStartBestMmr: null,
+        seasonStartBestTier: null,
+        seasonStartBestDivision: null,
+      })
+      .where(heldElsewhere),
+  ];
+}
+
 /** Null when another member's profile already holds this solo account. */
 async function soloWrites(query: Orm, rank: ObservedRank, target: SoloTarget): Promise<Writes | null> {
   const writes: SQLWrapper[] = [];
@@ -415,6 +455,7 @@ async function soloWrites(query: Orm, rank: ObservedRank, target: SoloTarget): P
         .onConflictDoNothing({ target: soloMmrEntries.id }),
     );
   }
+  writes.push(...anotherSoloAccountWrites(query, rank));
   writes.push(
     query
       .insert(soloRanks)
