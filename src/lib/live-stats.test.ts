@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { roster } from './club-fixture';
 import { summarize } from './domain';
 import { liveBridge } from './live-bridge';
-import { matchCapture, matchModeOf, parseLiveMatch, statsStream } from './live-stats';
+import { isLeft, matchCapture, matchModeOf, parseLiveMatch, statsStream } from './live-stats';
 import { endingOf } from './match-rules';
 import { attributeLivePlayers, readIdentityBindings } from './player-identities';
 import { observationWrites, readMerged } from './reconcile';
@@ -207,6 +207,46 @@ describe('live stats', () => {
     expect(out.length).toBe(2);
     expect(out[1]?.left).toBe(true);
     expect(out[1]?.end).toBeUndefined();
+  });
+
+  test('leaving right after a goal in overtime sends the won match, never a departure', () => {
+    const overtime = (blue: number, orange: number, inOvertime = true) => {
+      const state = structuredClone(payload('golden-goal').state);
+      state.Game = {
+        ...state.Game,
+        Teams: [
+          { Name: 'Blue', TeamNum: 0, Score: blue },
+          { Name: 'Orange', TeamNum: 1, Score: orange },
+        ],
+        bHasWinner: false,
+        Winner: '',
+        TimeSeconds: 12,
+        bOvertime: inOvertime,
+      };
+      return state;
+    };
+    const leaveAfter = (...states: ReturnType<typeof overtime>[]) => {
+      const out: LivePayload[] = [];
+      const capture = matchCapture(
+        (completed) => out.push(completed as LivePayload),
+        () => now,
+      );
+      capture.handle(packet('MatchCreated', { MatchGuid: 'golden-goal' }));
+      for (const state of states) capture.handle(packet('UpdateState', state));
+      capture.handle(packet('MatchDestroyed', { MatchGuid: 'golden-goal' }));
+      return out[0];
+    };
+
+    const won = leaveAfter(overtime(2, 2), overtime(3, 2));
+    expect(won?.left).toBeUndefined();
+    expect(won?.end).toEqual({ MatchGuid: 'golden-goal', WinnerTeamNum: 0 });
+    expect(won?.endedAt).toBe(now);
+    expect(won?.state.Game).toMatchObject({ bHasWinner: true, Winner: 'Blue', bOvertime: true });
+    expect(isLeft(won)).toBe(false);
+    expect(parseLiveMatch(roster, won, now).rows.every((row) => row.winner === 0)).toBe(true);
+    // Still tied in overtime, or ahead in regulation time: nothing is decided, the sender left.
+    expect(leaveAfter(overtime(2, 2))?.left).toBe(true);
+    expect(leaveAfter(overtime(3, 2, false))?.left).toBe(true);
   });
 
   test('validation: no forfeit inferred from the score, no bots, private, unknown winner, duplicate or partial snapshot', () => {

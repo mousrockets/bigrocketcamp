@@ -714,24 +714,43 @@ function endPayload(match: CurrentMatch, state: LiveMatch['state'], end: LiveMat
   };
 }
 
+/**
+ * The team ahead in overtime: any goal there ends the match, so it has won, even when the sender leaves before
+ * MatchEnded, which the game sends only after the goal's celebration.
+ */
+function overtimeWinner(clock: MatchClock, state: LiveLeft['state']): 0 | 1 | null {
+  if (clock.bOvertime !== true) return null;
+  const score = (team: 0 | 1) => state.Game.Teams?.find((kept) => kept.TeamNum === team)?.Score;
+  const [blue, orange] = [score(0), score(1)];
+  if (typeof blue !== 'number' || typeof orange !== 'number' || blue === orange) return null;
+  return blue > orange ? 0 : 1;
+}
+
+/** The scoreboard of a match a goal in overtime decided, left before MatchEnded: it ended with that goal. */
+function decidedPayload(match: CurrentMatch, state: LiveLeft['state'], winner: 0 | 1, endedAt: number): LiveMatch {
+  const { PlaylistId, Teams, bReplay } = state.Game;
+  const Winner = Teams?.find((team) => team.TeamNum === winner)?.Name;
+  const game = { PlaylistId, ...(Teams && { Teams }), bHasWinner: true, bReplay, Winner, ...match.clock };
+  return endPayload({ ...match, endedAt }, { ...state, Game: game }, { MatchGuid: match.guid, WinnerTeamNum: winner });
+}
+
 // A live match must be observed from its creation/initialization. Never import
 // a loaded replay or reuse another match's cached scoreboard. Wait for two
 // identical post-winner updates instead of treating the last pre-end tick as final,
 // unless the match is left first: then the latest scoreboard goes with MatchEnded's winner.
 // A match left before MatchEnded (destroyed, or another one created) sends its last usable scoreboard as left:
-// the sender's defeat. A closed stream or socket sends nothing: the game may still be playing the match.
+// the sender's defeat, unless a goal in overtime had decided it. A closed stream or socket sends nothing: the game
+// may still be playing the match.
 export function matchCapture(onComplete: (payload: LivePayload) => void, now: () => number = Date.now) {
   let current: CurrentMatch | null = null;
   const blocked = new Set<string>();
   const leave = (match: CurrentMatch) => {
     if (match.end || match.sent || !match.usable) return;
-    const payload: LiveLeft = {
-      left: true,
-      state: match.usable,
-      startedAt: match.startedAt,
-      leftAt: now(),
-      seenIds: [...match.seen],
-    };
+    const winner = overtimeWinner(match.clock, match.usable);
+    const payload: LivePayload =
+      winner === null
+        ? { left: true, state: match.usable, startedAt: match.startedAt, leftAt: now(), seenIds: [...match.seen] }
+        : decidedPayload(match, match.usable, winner, now());
     try {
       checkLiveMatch(payload, now());
     } catch {
