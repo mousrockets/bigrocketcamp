@@ -7,8 +7,12 @@ import { alicePlayerId, livePayload } from './live-fixture';
 const origin = 'http://localhost';
 const memberId = 'member-alice';
 
-function call(path: string, init: { method?: string; body?: unknown; cookie?: string; token?: string } = {}) {
+function call(
+  path: string,
+  init: { method?: string; body?: unknown; cookie?: string; token?: string; userAgent?: string } = {},
+) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (init.userAgent) headers['User-Agent'] = init.userAgent;
   if (init.cookie) {
     headers.Cookie = init.cookie;
     headers.Origin = origin;
@@ -263,6 +267,33 @@ describe('sending with the collector token', () => {
     expect(labels.results).toEqual([
       { name: 'Demolish', label: 'Démolition' },
       { name: 'Save', label: 'Arrêt' },
+    ]);
+  });
+
+  test('keeps the own goals of a collector that counts them right, and none from an older one', async () => {
+    const token = await pairedToken();
+    const senders = [
+      ['synthetic-own-goals-0.8.4', 'bigrocketcamp-collector/0.8.4'],
+      ['synthetic-own-goals-0.8.5', 'bigrocketcamp-collector/0.8.5'],
+      ['synthetic-own-goals-0.10.0', 'bigrocketcamp-collector/0.10.0'],
+      ['synthetic-own-goals-unknown', undefined],
+    ] as const;
+    for (const [guid, userAgent] of senders) {
+      const body = livePayload({ guid });
+      body.state.Players = body.state.Players.map((player) => ({ ...player, KickoffTouches: 2, OwnGoals: 1 }));
+      expect((await call('/api/live', { method: 'POST', token, body, ...(userAgent && { userAgent }) })).status).toBe(
+        200,
+      );
+    }
+    const rows = await env.DB.prepare(
+      `SELECT match_guid, game_stats FROM match_results
+      WHERE name = 'alice' AND match_guid LIKE 'synthetic-own-goals-%' ORDER BY match_guid`,
+    ).all<{ match_guid: string; game_stats: string }>();
+    expect(rows.results.map((row) => [row.match_guid, JSON.parse(row.game_stats)])).toEqual([
+      ['synthetic-own-goals-0.10.0', { kickoffTouches: 2, ownGoals: 1 }],
+      ['synthetic-own-goals-0.8.4', { kickoffTouches: 2 }],
+      ['synthetic-own-goals-0.8.5', { kickoffTouches: 2, ownGoals: 1 }],
+      ['synthetic-own-goals-unknown', { kickoffTouches: 2 }],
     ]);
   });
 
